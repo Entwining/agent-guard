@@ -111,7 +111,8 @@ pub(super) struct Lexical {
     domains: BTreeMap<String, Domain>,
     matcher: glob::Matcher,
     pub(super) deadline: Option<std::time::Instant>,
-    /// Stores the hook's environment names, then stores HOME links elsewhere.
+    /// Stores the hook's environment names, the directories the consumer
+    /// declares, then stores HOME links elsewhere.
     locations: Vec<Location>,
     #[cfg(test)]
     pub candidate_evaluations: usize,
@@ -131,12 +132,18 @@ struct PathResults {
 }
 
 impl Lexical {
-    pub fn new(deadline: Option<std::time::Instant>, config_dirs: &[ConfigDir]) -> Self {
+    pub fn new(
+        deadline: Option<std::time::Instant>,
+        config_dirs: &[ConfigDir],
+        credential_dirs: &[String],
+    ) -> Self {
+        let mut locations = super::stores::from_environment(config_dirs);
+        locations.extend(credential_dirs.iter().map(|dir| Location::declared(dir)));
         Self {
             domains: BTreeMap::new(),
             matcher: glob::Matcher::default(),
             deadline,
-            locations: super::stores::from_environment(config_dirs),
+            locations,
             #[cfg(test)]
             candidate_evaluations: 0,
             #[cfg(test)]

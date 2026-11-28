@@ -64,6 +64,11 @@ impl Lexical {
         stores::holds(self.locations.iter(), path).then_some(Protection::Credential)
     }
 
+    /// Whether a decision relied on a directory the consumer declares.
+    pub fn relied_on_declared(&self) -> bool {
+        self.locations.iter().any(Location::relied_on_declared)
+    }
+
     /// Adds where HOME's store directories resolve. Earlier results were
     /// decided without them, so a new location clears every cached result.
     pub fn relocate(&mut self, moved: Vec<Location>) {

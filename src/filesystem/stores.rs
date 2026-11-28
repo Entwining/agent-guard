@@ -5,6 +5,7 @@
 
 use super::{fold, glob};
 use crate::record::{ConfigDir, ConfigVariable};
+use std::cell::Cell;
 
 struct Store {
     /// The default directory below HOME.
@@ -118,39 +119,81 @@ const STORES: &[Store] = &[
     },
 ];
 
-#[derive(PartialEq, Eq)]
 pub(super) struct Location {
     /// The folded store directory.
     dir: String,
-    files: &'static [&'static str],
+    files: Vec<String>,
     /// Folded credential paths.
     credentials: Vec<String>,
+    /// Whether the consumer declares it rather than the catalog.
+    declared: bool,
+    /// Whether a decision relied on this declared location, which the
+    /// built-in catalog alone can decide differently: a literal match
+    /// classifies a path before App Data and its links, and a pattern match or
+    /// a store layout can admit a relocation. The fields are private to this
+    /// module; of its predicates only `reached`, which can only add a
+    /// refusal, does not record it.
+    relied: Cell<bool>,
+}
+
+// Whether a match was recorded does not make another location.
+impl PartialEq for Location {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.dir, &self.files, self.declared) == (&other.dir, &other.files, other.declared)
+    }
 }
 
 impl Location {
-    fn new(dir: &str, files: &'static [&'static str]) -> Self {
+    fn new(dir: &str, files: Vec<String>, declared: bool) -> Self {
         let dir = fold(dir.trim_end_matches('/'));
         Self {
-            files,
             credentials: files
                 .iter()
                 .map(|file| format!("{dir}/{}", file.trim_end_matches('/')))
                 .collect(),
+            files,
             dir,
+            declared,
+            relied: Cell::new(false),
         }
     }
 
     /// The same store in the directory a link leads to.
     pub(super) fn moved(&self, dir: &str) -> Self {
-        Self::new(dir, self.files)
+        Self::new(dir, self.files.clone(), self.declared)
     }
+
+    /// A directory the consumer declares, every file in which is a
+    /// credential, as in a catalog directory entry such as
+    /// `private-keys-v1.d/`.
+    pub(super) fn declared(dir: &str) -> Self {
+        let (parent, name) = dir.rsplit_once('/').unwrap_or(("", dir));
+        Self::new(parent, vec![format!("{}/", fold(name))], true)
+    }
+
+    /// Whether a decision relied on this location although the consumer
+    /// declares it.
+    pub(super) fn relied_on_declared(&self) -> bool {
+        self.relied.get()
+    }
+
+    fn rely(&self) -> bool {
+        if self.declared {
+            self.relied.set(true);
+        }
+        true
+    }
+}
+
+fn files(store: &Store) -> Vec<String> {
+    store.files.iter().map(|&file| file.to_owned()).collect()
 }
 
 /// Each store's default directory under `home`, spelled for a probe.
 pub(super) fn defaults(home: &str) -> impl Iterator<Item = (String, Location)> {
     STORES.iter().map(move |store| {
         let dir = format!("{home}/{}", store.dir);
-        let location = Location::new(&dir, store.files);
+        let location = Location::new(&dir, files(store), false);
         (dir, location)
     })
 }
@@ -163,7 +206,7 @@ pub(super) fn from_environment(dirs: &[ConfigDir]) -> Vec<Location> {
             store.variables.iter().find_map(|(variable, below)| {
                 let dir = dirs.iter().find(|dir| dir.variable == *variable)?;
                 let dir = dir.path.trim_end_matches('/');
-                Some(Location::new(&format!("{dir}{below}"), store.files))
+                Some(Location::new(&format!("{dir}{below}"), files(store), false))
             })
         })
         .collect()
@@ -175,7 +218,7 @@ pub(super) fn holds<'a>(mut locations: impl Iterator<Item = &'a Location>, path:
         location.credentials.iter().any(|file| {
             path.strip_prefix(file.as_str())
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        })
+        }) && location.rely()
     })
 }
 
@@ -190,7 +233,7 @@ pub(super) fn keeps_stores(locations: &[&Location], source: &str, destination: &
             .filter(|rest| rest.is_empty() || rest.starts_with('/'))
             .map(|rest| (location, format!("{destination}{rest}")))
     });
-    locations.iter().any(|location| location.dir == source)
+    let kept = locations.iter().any(|location| location.dir == source)
         && carried.all(|(carried, moved)| {
             locations.iter().any(|location| {
                 location.dir == moved
@@ -199,7 +242,19 @@ pub(super) fn keeps_stores(locations: &[&Location], source: &str, destination: &
                         .iter()
                         .all(|file| location.files.contains(file))
             })
-        })
+        });
+    // Only a relocation the comparison admits can depend on a declaration.
+    if kept {
+        for location in locations {
+            if [source, destination]
+                .iter()
+                .any(|dir| super::within(&location.dir, dir))
+            {
+                location.rely();
+            }
+        }
+    }
+    kept
 }
 
 /// A folded pattern whose expansion can name a credential file. The files in
@@ -224,6 +279,7 @@ pub(super) fn selects<'a>(
                                 && matcher.visible_path(parent, file, hidden)
                         })
             })
+            && location.rely()
     })
 }
 

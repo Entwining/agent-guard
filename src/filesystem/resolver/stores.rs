@@ -1,5 +1,6 @@
 use super::super::{CheckError, Probe, Resolution, resolve, sensitive_root, stores};
 use super::Resolver;
+use stores::Location;
 
 impl Resolver<'_> {
     /// A store that HOME links elsewhere keeps its protection in the
@@ -10,7 +11,16 @@ impl Resolver<'_> {
         probe: &mut dyn Probe,
     ) -> Result<(), CheckError> {
         let mut moved = Vec::new();
-        for (dir, location) in stores::defaults(resolved_home) {
+        // A declared directory moves with the directory that holds it, as a
+        // catalog directory entry moves with its store.
+        let credential_dirs = self.credential_dirs;
+        let declared = credential_dirs.iter().filter_map(|dir| {
+            let (parent, _) = dir
+                .rsplit_once('/')
+                .filter(|(parent, _)| !parent.is_empty())?;
+            Some((parent.to_owned(), Location::declared(dir)))
+        });
+        for (dir, location) in stores::defaults(resolved_home).chain(declared) {
             // A store that resolves into a protected tree is protected there;
             // one past the link bound keeps only its spelling's protection.
             if let Resolution::Public(path) = resolve(

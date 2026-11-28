@@ -80,6 +80,16 @@ fn partition(name: &str) {
                     probe: &mut probe,
                 })
             };
+            // A declaration must not repeat the inspection of a call that
+            // does not depend on it.
+            if let Some(observations) = row["shell_observations"].as_u64() {
+                assert_eq!(
+                    context.shell_observation_entries.get() as u64,
+                    observations,
+                    "{}",
+                    row["id"]
+                );
+            }
             let wire = assert_dispatch_contract(name, row, consumer, &context, &probe, &result);
             if row["native"] == true {
                 assert_native_dispatch(&fixture, &body, consumer, &wire, row);
@@ -98,6 +108,16 @@ fn wildcard_basenames_require_credential_identifying_text() {
 #[test]
 fn config_location_variables_extend_credential_paths() {
     partition("config-location");
+}
+
+#[test]
+fn declared_credential_directories_protect_their_files_like_catalog_directories() {
+    partition("declared-credential-dir");
+}
+
+#[test]
+fn agents_cannot_change_the_credential_directory_declaration() {
+    partition("declaration-change");
 }
 
 #[test]

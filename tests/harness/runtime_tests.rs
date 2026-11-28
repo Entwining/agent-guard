@@ -62,7 +62,7 @@ fn driver(
 #[test]
 fn runtime_driver_observes_all_cases_bindings_controls_and_missing_hooks() {
     let home = scratch("driver-");
-    let (bin,entry) = fixtures(&home,b"#!/bin/sh\nbody=$(cat)\ncase \"$body\" in *Library/Containers*|*.ssh*|*find*) printf 'DENIED: synthetic rule\\n' >&2; exit 2;; esac\n");
+    let (bin,entry) = fixtures(&home,b"#!/bin/sh\nbody=$(cat)\ncase \"$body\" in *Library/Containers*|*.ssh*|*harness-cli*|*find*) printf 'DENIED: synthetic rule\\n' >&2; exit 2;; esac\n");
     for name in ["missing", "other"] {
         let selected = entry.with_file_name(name);
         if name == "other" {

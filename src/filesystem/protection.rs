@@ -102,7 +102,7 @@ pub(super) fn lexical_pattern_checked(
     hidden: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<Option<Protection>, CheckError> {
-    lexical_state::Lexical::new(deadline, &[]).check(path, home, patterned, hidden)
+    lexical_state::Lexical::new(deadline, &[], &[]).check(path, home, patterned, hidden)
 }
 
 pub fn broad_root(path: &str, home: &str, patterned: bool) -> bool {
@@ -118,7 +118,7 @@ pub(crate) fn broad_root_checked(
     patterned: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<bool, CheckError> {
-    lexical_state::Lexical::new(deadline, &[]).broad(path, home, patterned)
+    lexical_state::Lexical::new(deadline, &[], &[]).broad(path, home, patterned)
 }
 
 pub(super) fn broad_prepared(

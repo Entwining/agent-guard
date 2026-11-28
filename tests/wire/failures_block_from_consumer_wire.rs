@@ -15,6 +15,7 @@ fn check_failures_block_each_consumer() {
             CheckErrorKind::InputFailure,
             CheckErrorKind::GuardFault,
             CheckErrorKind::ProbeFault,
+            CheckErrorKind::DeclarationFault,
             CheckErrorKind::ResourceLimit,
             CheckErrorKind::Deadline,
             CheckErrorKind::RelativeCwd,

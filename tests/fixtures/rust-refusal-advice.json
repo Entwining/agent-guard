@@ -9,6 +9,10 @@
       "sentence": "The agent guard could not complete this check within its resource limit, so the call is blocked. Split the work into smaller calls naming explicit public targets, then recheck each call."
     },
     {
+      "kind": "DeclarationFault",
+      "sentence": "The agent guard could not read its credential directory declaration, `agent-guard/credential-directories.json` in the user's configuration directory, so the call is blocked. Ask the user to make it a JSON array of directories below HOME or outside it, starting with `~/` or `/`, or to remove it, then recheck the call."
+    },
+    {
       "kind": "RelativeCwd",
       "sentence": "The agent guard could not complete this check, so the call is blocked. Supply an absolute cwd in the event, then recheck the call."
     },

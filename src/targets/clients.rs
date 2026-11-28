@@ -237,6 +237,8 @@ impl<'a> Context<'a> {
         let last = (0..self.words.len())
             .rfind(|&index| !self.claimed[index] && !self.words[index].starts_with('-'));
         let sends = self.sends();
+        let start = self.targets.len();
+        let mut destination = None;
         for (index, word) in self.words.iter().enumerate() {
             if self.claimed[index] {
                 continue;
@@ -272,7 +274,17 @@ impl<'a> Context<'a> {
                     self.spec.walk,
                 );
                 target.sends = sends;
+                if !self.spec.remote && Some(effect) == self.spec.destination {
+                    destination = Some(std::rc::Rc::new(target.clone()));
+                }
                 self.targets.push(target);
+            }
+        }
+        if let Some(destination) = destination {
+            for source in &mut self.targets[start..] {
+                if source.effect == Effect::Read && source.path != destination.path {
+                    source.entry_destination = Some(std::rc::Rc::clone(&destination));
+                }
             }
         }
         unproven

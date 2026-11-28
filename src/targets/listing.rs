@@ -41,14 +41,19 @@ pub(super) fn infer_listing(
     let item_root = paths
         .first()
         .map_or_else(|| base.clone(), |path| path.text.clone());
+    let deleted = bounds.as_ref().and_then(|bounds| bounds.deleted.as_ref());
     for path in &paths {
-        effects.targets.push(Target::from_word(
-            path,
-            cwd,
-            host,
-            Effect::List,
-            Walk::Visible,
-        ));
+        let mut target = Target::from_word(path, cwd, host, Effect::List, Walk::Visible);
+        if let Some(deleted) = deleted {
+            target.removes = true;
+            target.bounds = deleted.names.as_ref().map(|names| {
+                names
+                    .iter()
+                    .map(|name| root_path_bound(name, path, &base, &target.path))
+                    .collect()
+            });
+        }
+        effects.targets.push(target);
     }
     // A name bound limits what a walk hands on to the files it can name, as
     // a search filter limits a walk, so those files are read instead.
@@ -198,26 +203,63 @@ pub(super) fn printed_walks(run: &WalkRun, host: HostFacts<'_>) -> Printed {
     )
 }
 
+/// The bound a `-path` filter puts on what find removes below `root`, as an
+/// absolute pattern where possible. Find matches the filter against each path
+/// as it spells it from the root word, which `root` holds joined to `base`,
+/// so a filter that starts with that word matches the same paths below the
+/// root's absolute path.
+fn root_path_bound(bound: &str, root: &Word, base: &str, absolute: &str) -> String {
+    if !bound.contains('/')
+        || bound.starts_with('/')
+        || root.globs
+        || root.shell_matches
+        || root.expands
+        || root.runtime_unknown
+    {
+        return bound.to_owned();
+    }
+    let spelled = root
+        .text
+        .strip_prefix(&format!("{base}/"))
+        .unwrap_or(&root.text);
+    let rest = bound
+        .strip_prefix(spelled.trim_end_matches('/'))
+        .filter(|rest| rest.is_empty() || rest.starts_with('/'));
+    rest.map_or_else(
+        || bound.to_owned(),
+        |rest| {
+            format!(
+                "{}{rest}",
+                crate::filesystem::literal_shell_pattern(absolute)
+            )
+        },
+    )
+}
+
 /// Where a find expression starts, after its options and paths.
 fn find_expression(args: &[Word]) -> usize {
     let mut index = 0;
+    let mut path = false;
     while let Some(arg) = args.get(index) {
         if arg == "-f" {
             index += 2;
             continue;
         }
         // Runtime text before the expression may be a path, so only fixed
-        // text starts the expression.
+        // text starts the expression. Options precede the paths, so after a
+        // path `-delete` or `-depth` is a primary.
         if arg != "--"
             && !arg.option_unknown()
             && arg.starts_with(['-', '(', '!'])
-            && !arg
-                .strip_prefix('-')
-                .and_then(|flags| flags.chars().next())
-                .is_some_and(|flag| "HLPEXxdsO".contains(flag))
+            && (path
+                || !arg
+                    .strip_prefix('-')
+                    .and_then(|flags| flags.chars().next())
+                    .is_some_and(|flag| "HLPEXxdsO".contains(flag)))
         {
             return index;
         }
+        path |= arg != "--" && (arg.option_unknown() || !arg.starts_with('-'));
         index += 1;
     }
     args.len()
@@ -360,10 +402,12 @@ fn fd_bounds(
         Some(index) => find::Bounds {
             execs: BTreeMap::from([(index, handed)]),
             printed: find::Handed::default(),
+            deleted: None,
         },
         None => find::Bounds {
             execs: BTreeMap::new(),
             printed: handed,
+            deleted: None,
         },
     }
 }

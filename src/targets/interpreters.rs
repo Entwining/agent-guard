@@ -1,14 +1,18 @@
 use super::*;
 
-/// The interpreter's inline code, the argument indexes its options claim, and
-/// whether `-n` or `-p` makes Perl or Ruby read its operands as input lines.
-pub(super) fn interpreter_code(program: &str, args: &[Word]) -> (Vec<String>, Vec<usize>, bool) {
+/// The interpreter's inline code, the argument indexes its options claim,
+/// whether `-n` or `-p` makes Perl or Ruby read its operands as input lines,
+/// and whether `-i` edits its operands in place.
+pub(super) fn interpreter_code(
+    program: &str,
+    args: &[Word],
+) -> (Vec<String>, Vec<usize>, bool, bool) {
     let (code, value, glued) = match program {
         "python" | "python3" => ("c", "WX", true),
         "node" | "tsx" => ("ep", "", false),
         "bun" => ("ep", "", true),
-        "ruby" => ("e", "rICEix", true),
-        "perl" => ("eE", "MmIidDCFx", true),
+        "ruby" => ("e", "rICEx", true),
+        "perl" => ("eE", "MmIdDCFx", true),
         "php" => ("rR", "dcfz", true),
         "osascript" => ("e", "", true),
         "lua" => ("e", "l", true),
@@ -17,9 +21,14 @@ pub(super) fn interpreter_code(program: &str, args: &[Word]) -> (Vec<String>, Ve
     let mut found = Vec::new();
     let mut claimed = Vec::new();
     let mut line_loop = false;
+    let mut in_place = false;
+    // The interpreter's own options end at `--` or its first operand; a
+    // later `-i` belongs to the program.
+    let mut operands = false;
     let mut index = 0;
     while index < args.len() {
         let arg = &args[index];
+        operands |= arg == "--" || arg == "-" || !arg.starts_with('-');
         if program == "deno" && arg == "eval" {
             claimed.push(index);
             for (offset, source) in args[index + 1..].iter().enumerate() {
@@ -47,9 +56,10 @@ pub(super) fn interpreter_code(program: &str, args: &[Word]) -> (Vec<String>, Ve
             }
         } else if arg.starts_with('-') && !arg.starts_with("--") {
             for (offset, ch) in arg.char_indices().skip(1) {
-                // Perl's in-place suffix is attached only; a bare -i does not
-                // consume the next word.
-                if program == "perl" && ch == 'i' {
+                // Perl's and Ruby's in-place suffix is attached only; a bare
+                // -i does not consume the next word.
+                if matches!(program, "perl" | "ruby") && ch == 'i' {
+                    in_place |= !operands;
                     break;
                 }
                 if value.contains(ch) {
@@ -79,13 +89,13 @@ pub(super) fn interpreter_code(program: &str, args: &[Word]) -> (Vec<String>, Ve
         }
         index += 1;
     }
-    (found, claimed, line_loop)
+    (found, claimed, line_loop, in_place)
 }
 
 /// Whether the interpreter runs its standard input as its program: it has no
 /// code option, and its first operand, if any, is `-`.
 pub(super) fn reads_program_from_stdin(program: &str, args: &[Word]) -> bool {
-    let (code, claimed, _) = interpreter_code(program, args);
+    let (code, claimed, _, _) = interpreter_code(program, args);
     let mut operands = args
         .iter()
         .enumerate()

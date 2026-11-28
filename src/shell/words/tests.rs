@@ -164,6 +164,8 @@ fn genuine_piece_fault_is_f_and_retains_independent_code() {
         cwd: "/synthetic/home/project".into(),
         zsh_executor: true,
         config_dirs: Vec::new(),
+        credential_dirs: Vec::new(),
+        declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
     };
     let bytes =

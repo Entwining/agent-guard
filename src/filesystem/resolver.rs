@@ -12,6 +12,8 @@ pub(crate) struct Resolver<'a> {
     home: &'a str,
     table: &'a FirmlinkTable,
     deadline: Option<std::time::Instant>,
+    /// The directories the consumer declares, every file in which is a credential.
+    credential_dirs: &'a [String],
     resolved_home: Option<Identity>,
     pub(super) lexical: lexical::Lexical,
     targets: std::collections::BTreeMap<TargetIdentity, (Identity, String, String, Option<String>)>,
@@ -36,22 +38,29 @@ struct TargetIdentity {
 
 impl<'a> Resolver<'a> {
     pub(crate) fn new(home: &'a str, table: &'a FirmlinkTable) -> Self {
-        Self::with_deadline(home, table, None, &[])
+        Self::with_deadline(home, table, None, &[], &[])
     }
     pub(crate) fn with_deadline(
         home: &'a str,
         table: &'a FirmlinkTable,
         deadline: Option<std::time::Instant>,
         config_dirs: &[crate::record::ConfigDir],
+        credential_dirs: &'a [String],
     ) -> Self {
         Self {
             home,
             table,
             deadline,
+            credential_dirs,
             resolved_home: None,
-            lexical: lexical::Lexical::new(deadline, config_dirs),
+            lexical: lexical::Lexical::new(deadline, config_dirs, credential_dirs),
             targets: std::collections::BTreeMap::new(),
         }
+    }
+
+    /// Whether a decision relied on a directory the consumer declares.
+    pub(crate) fn relied_on_declared(&self) -> bool {
+        self.lexical.relied_on_declared()
     }
 
     pub(crate) fn home(&mut self, probe: &mut dyn Probe) -> Result<Identity, CheckError> {

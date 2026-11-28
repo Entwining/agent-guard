@@ -1,6 +1,7 @@
 {
   "rendered": [
     {"class": "policy", "kind": "ResourceChange", "id": "resource_change", "entry": true},
+    {"class": "policy", "kind": "Declaration", "id": "declaration_change", "entry": true},
     {"class": "policy", "kind": "AppData", "id": "app_data", "entry": true},
     {"class": "policy", "kind": "Broad", "id": "broad_scan", "entry": true},
     {"class": "policy", "kind": "File", "id": "credential_file", "entry": true},
@@ -23,6 +24,7 @@
     {"class": "error", "kind": "MalformedInput", "id": "malformed_input", "entry": true},
     {"class": "error", "kind": "ProbeFault", "id": "probe_fault", "entry": true},
     {"class": "error", "kind": "GuardFault", "id": "guard_fault", "entry": true},
+    {"class": "error", "kind": "DeclarationFault", "id": "declaration_fault", "entry": true},
     {"class": "error", "kind": "Deadline", "id": "deadline", "entry": true},
     {"class": "error", "kind": "RelativeCwd", "id": "absolute_cwd_required", "entry": false},
     {"class": "error", "kind": "InvalidEncoding", "id": "invalid_encoding", "entry": false},

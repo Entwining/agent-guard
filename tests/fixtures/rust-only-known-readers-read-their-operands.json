@@ -11,6 +11,8 @@
 {"id":"source-operand","partition":"known-readers","input":{"command":"source .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"perl-line-loop-operand","partition":"known-readers","input":{"command":"perl -ne 'print' .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"ruby-line-loop-operand","partition":"known-readers","input":{"command":"ruby -pe 1 .env"},"expected":"D","wire_reason":"environment-file"},
+{"id":"ruby-in-place-operand","partition":"known-readers","input":{"command":"ruby -i edit.rb .env"},"expected":"D","wire_reason":"environment-file"},
+{"id":"perl-in-place-operand","partition":"known-readers","input":{"command":"perl -i edit.pl .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"unknown-program-app-data-glob","partition":"shell-expansion","input":{"command":"mytool $C/*"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
 {"id":"interpreter-argument-app-data-glob","partition":"shell-expansion","input":{"command":"python3 script.py $C/*"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
 {"id":"unknown-program-in-protected-cwd","partition":"protected-cwd","input":{"command":"cd $C && make"},"expected":"UC"},

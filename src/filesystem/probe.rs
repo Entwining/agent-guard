@@ -60,3 +60,9 @@ impl Probe for DiskProbe {
 pub(crate) fn canonicalize_home(home: impl AsRef<Path>) -> io::Result<PathBuf> {
     std::fs::canonicalize(home)
 }
+
+/// Where links lead the consumer's credential directory declaration, which
+/// holds no credential itself.
+pub(crate) fn canonicalize_declaration(path: &Path) -> io::Result<PathBuf> {
+    std::fs::canonicalize(path)
+}

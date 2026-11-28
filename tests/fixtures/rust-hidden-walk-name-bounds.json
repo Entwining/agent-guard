@@ -29,6 +29,7 @@
  {"id":"find-conjunction-later-name","partition":"credential-name","expected":"D","input":{"command":"find . -name '*.bak' -name 'auth.json.bak' -exec cat {} +"},"wire_text":"agent-guard/credential_file]"},
  {"id":"find-path-identifying-directory","partition":"credential-name","expected":"D","input":{"command":"find . -path '*/.aws/credentials*.bak' -exec cat {} +"},"wire_text":"agent-guard/credential_file]"},
  {"id":"find-exec-env","partition":"credential-name","expected":"D","input":{"command":"find . -name .env -exec cat {} +"},"wire_text":"agent-guard/credential_file]"},
+ {"id":"find-numeric-depth-exec-env","partition":"credential-name","expected":"D","input":{"command":"find . -depth 1 -name .env -exec cat {} +"},"wire_text":"agent-guard/credential_file]"},
  {"id":"find-xargs-env","partition":"credential-name","expected":"D","input":{"command":"find . -name .env | xargs cat"},"wire_text":"agent-guard/credential_file]"},
  {"id":"find-group-xargs-env","partition":"credential-name","expected":"D","input":{"command":"{ find . -name .env; } | xargs cat"},"wire_text":"agent-guard/credential_file]"},
  {"id":"find-exec-credential-root","partition":"protected-root","expected":"D","input":{"command":"find $H/.gnupg -name '*.ts' -exec cat {} +"},"wire_text":"This recursive search walks a credential directory, where keys and tokens can have any name, so name filters do not make it safe. Search a project path outside that directory, list the directory with `ls`, or read a non-secret file in it by name, such as `~/.gnupg/gpg.conf`."},

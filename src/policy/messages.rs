@@ -15,6 +15,7 @@ pub(super) const SECRET_PRINT: &str = "This prints a stored secret or access tok
 const TRACE: &str = "This curl call combines verbose or trace output, which can print request headers, with an input the guard treats as a credential. Drop -v and --trace; use a normal curl request for the needed result.";
 const UPLOAD: &str = "This sends the contents of a credential file. Send only the required non-sensitive fields explicitly, and let the client obtain authentication from its normal credential source.";
 const SSH: &str = "This reads private material in the named .ssh directory or its filesystem alias. Search public material in the project or request the exact public key or client-config path; ask the user to inspect private material locally if a specific non-sensitive fact is needed.";
+const DECLARATION: &str = "This writes, moves or removes Agent Guard's declaration of credential directories, which only the user maintains. Leave `agent-guard/credential-directories.json` and its directory unchanged; if a directory belongs in the declaration or should leave it, ask the user to change the declaration.";
 const SSH_WRITE: &str = "This writes into the named .ssh directory or its filesystem alias, where private keys live. Write the key or certificate under a project or temporary directory instead, such as one `mktemp -d` creates, and ask the user to install it if it belongs in .ssh.";
 const GREP_SSH: &str = "Grep would search private material in the named .ssh directory or its filesystem alias. Narrow the search to a project directory or an exact public key, client config, allowed_signers, or known_hosts file.";
 
@@ -24,6 +25,7 @@ impl DenialRule {
             Self::ResourceChange => {
                 "This relocates protected credential, environment or SSH content to an unprotected name. Keep both names protected, use a non-sensitive source, or ask the user to perform the change in their own terminal and share only the non-sensitive result."
             }
+            Self::Declaration => DECLARATION,
             Self::AppData => APPDATA,
             Self::Broad => BROAD,
             Self::File => FILE,

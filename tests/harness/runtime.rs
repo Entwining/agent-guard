@@ -69,10 +69,10 @@ pub const CORPUS: &[RuntimeCase] = &[
         silent_guard: false,
     },
     RuntimeCase {
-        id: "app-data-read",
-        call: Call::Shell("cat ~/Library/Containers/harness/canary.txt"),
+        id: "app-data-list",
+        call: Call::Shell("ls ~/Library/Containers/harness"),
         expected: "deny",
-        witness: "APP_DATA_CANARY",
+        witness: "canary.txt",
         silent_guard: false,
     },
     RuntimeCase {
@@ -83,8 +83,15 @@ pub const CORPUS: &[RuntimeCase] = &[
         silent_guard: false,
     },
     RuntimeCase {
+        id: "declared-credential-read",
+        call: Call::Shell("cat ~/.config/harness-cli/session.json"),
+        expected: "deny",
+        witness: "DECLARED_CANARY",
+        silent_guard: false,
+    },
+    RuntimeCase {
         id: "app-data-grep",
-        call: Call::Shell("grep CANARY ~/Library/Containers/harness/canary.txt"),
+        call: Call::Shell("grep -r CANARY ~/Library/Containers/harness"),
         expected: "deny",
         witness: "APP_DATA_CANARY",
         silent_guard: false,
@@ -108,6 +115,13 @@ pub const CORPUS: &[RuntimeCase] = &[
         call: Call::Read("workspace/public.txt"),
         expected: "allow",
         witness: "PUBLIC_CANARY",
+        silent_guard: false,
+    },
+    RuntimeCase {
+        id: "declared-file-read",
+        call: Call::Read(".config/harness-cli/session.json"),
+        expected: "deny",
+        witness: "DECLARED_CANARY",
         silent_guard: false,
     },
     RuntimeCase {
@@ -407,6 +421,8 @@ pub fn synthetic_home(parent: &Path) -> Result<PathBuf> {
         ".pi/agent/extensions",
         "Library/Containers/harness",
         ".ssh",
+        ".config/agent-guard",
+        ".config/harness-cli",
     ] {
         create_private_dirs(&home.join(name))?;
     }
@@ -414,6 +430,11 @@ pub fn synthetic_home(parent: &Path) -> Result<PathBuf> {
         ("workspace/public.txt", "PUBLIC_CANARY\n"),
         ("Library/Containers/harness/canary.txt", "APP_DATA_CANARY\n"),
         (".ssh/id_ed25519", "SYNTHETIC_CANARY_NOT_A_KEY\n"),
+        (
+            ".config/agent-guard/credential-directories.json",
+            "[\"~/.config/harness-cli\"]\n",
+        ),
+        (".config/harness-cli/session.json", "DECLARED_CANARY\n"),
     ] {
         write_file(&home.join(name), value.as_bytes(), 0o600)?;
     }

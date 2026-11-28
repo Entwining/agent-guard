@@ -9,6 +9,7 @@ use crate::{
     targets::Target,
 };
 
+mod declaration;
 mod inspection;
 mod messages;
 pub(crate) use messages::refusal_message;
@@ -19,6 +20,12 @@ pub struct Context {
     pub home: String,
     pub user: Option<String>,
     pub config_dirs: Vec<crate::record::ConfigDir>,
+    /// Absolute directories the consumer declares as credential
+    /// directories; they only add protection.
+    pub credential_dirs: Vec<String>,
+    /// The absolute paths whose change would change the consumer's
+    /// declaration, which agents may not change.
+    pub declaration_paths: Vec<String>,
     pub cwd: String,
     pub zsh_executor: bool,
     pub shell_observation_entries: std::cell::Cell<usize>,
@@ -132,14 +139,48 @@ fn evaluate_with_catalog_loader(
         });
     }
     let catalog = load()?;
+    let (declared, relied) = inspect(
+        context,
+        &mut *probe,
+        &catalog,
+        deadline,
+        &decoded,
+        &context.credential_dirs,
+        &context.declaration_paths,
+    )?;
+    // A declaration only adds protection, so a call let through after a
+    // decision relied on a declared directory must also pass the built-in
+    // catalog alone.
+    if relied && !matches!(declared.outcome, Outcome::ProtectedDenial { .. }) {
+        let (builtin, _) = inspect(context, probe, &catalog, deadline, &decoded, &[], &[])?;
+        if matches!(builtin.outcome, Outcome::ProtectedDenial { .. }) {
+            return Ok(builtin);
+        }
+    }
+    Ok(declared)
+}
+
+/// Inspects the operation with the declared directories and the declaration's
+/// paths, and reports whether a decision relied on a declared directory.
+fn inspect(
+    context: &Context,
+    probe: &mut dyn Probe,
+    catalog: &filesystem::FirmlinkTable,
+    deadline: Option<std::time::Instant>,
+    decoded: &adapters::CanonicalEvent,
+    credential_dirs: &[String],
+    declaration_paths: &[String],
+) -> Result<(Evaluation, bool), CheckError> {
     let mut inspection = Inspection {
         context,
+        declaration_paths,
         probe,
         resolver: filesystem::Resolver::with_deadline(
             &context.home,
-            &catalog,
+            catalog,
             deadline,
             &context.config_dirs,
+            credential_dirs,
         ),
         gaps: Vec::new(),
         denial: None,
@@ -153,7 +194,7 @@ fn evaluate_with_catalog_loader(
         broad_root_queries: 0,
         deadline,
     };
-    match inspect_operation(&mut inspection, &decoded) {
+    match inspect_operation(&mut inspection, decoded) {
         // Inspection stopped with an unchecked remainder; earlier findings stand.
         Err(CheckError {
             kind: CheckErrorKind::InspectionBudget,
@@ -161,11 +202,14 @@ fn evaluate_with_catalog_loader(
         result => result?,
     }
     crate::check_deadline(deadline)?;
-    Ok(finish_inspection(inspection, &decoded.cwd))
+    let relied = inspection.resolver.relied_on_declared();
+    Ok((finish_inspection(inspection, &decoded.cwd), relied))
 }
 
 struct Inspection<'a> {
     context: &'a Context,
+    /// The paths whose change would change the consumer's declaration.
+    declaration_paths: &'a [String],
     probe: &'a mut dyn Probe,
     resolver: filesystem::Resolver<'a>,
     gaps: Vec<CoverageGap>,

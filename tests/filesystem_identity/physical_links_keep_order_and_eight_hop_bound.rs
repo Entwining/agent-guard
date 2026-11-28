@@ -115,6 +115,8 @@ fn injected_host_catalog_reaches_all_consumer_boundaries() {
                 cwd: row["cwd"].as_str().unwrap_or("/project").into(),
                 zsh_executor: consumer != Consumer::Pi,
                 config_dirs: Vec::new(),
+                credential_dirs: Vec::new(),
+                declaration_paths: Vec::new(),
                 shell_observation_entries: std::cell::Cell::new(0),
             };
             // A search, unlike a single-file read, is denied under App Data,

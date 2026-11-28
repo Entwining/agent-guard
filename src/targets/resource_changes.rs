@@ -87,22 +87,19 @@ pub(super) fn infer(
         ))
     });
     let relocate = program == "mv" || program == "ln" && !symbolic;
-    // Only a recursive removal walks below its operands.
-    let recursive = program == "rm"
-        && words
-            .iter()
-            .take_while(|word| *word != "--")
-            .filter(|word| word.role != Role::Path)
-            .any(|word| {
-                word == "--recursive"
-                    || !word.starts_with("--") && word.starts_with('-') && word.contains(['r', 'R'])
-            });
-    let walk = if recursive { Walk::Visible } else { Walk::None };
+    let walk = if program == "rm" && recursive(words) {
+        Walk::Visible
+    } else {
+        Walk::None
+    };
     effects.targets.extend(operands.iter().map(|word| {
         let mut target = Target::from_word(word, cwd, host, Effect::Meta, walk);
+        target.removes = program == "rm";
         if relocate && let Some(destination) = &destination {
             target.effect = Effect::Change;
             target.relocation_destination = Some(Rc::clone(destination));
+        } else if symbolic && let Some(destination) = &destination {
+            target.entry_destination = Some(Rc::clone(destination));
         }
         target
     }));
@@ -110,6 +107,22 @@ pub(super) fn infer(
         let mut target = (*destination).clone();
         target.effect = Effect::Meta;
         target.walk = walk;
+        // The moved or linked name creates the entry or replaces one already
+        // there.
+        target.creates = true;
+        target.removes = true;
         effects.targets.push(target);
     }
+}
+
+/// Only a recursive removal walks below its operands.
+fn recursive(words: &[Word]) -> bool {
+    words
+        .iter()
+        .take_while(|word| *word != "--")
+        .filter(|word| word.role != Role::Path)
+        .any(|word| {
+            word == "--recursive"
+                || !word.starts_with("--") && word.starts_with('-') && word.contains(['r', 'R'])
+        })
 }

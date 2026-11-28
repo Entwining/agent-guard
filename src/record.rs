@@ -447,14 +447,22 @@ pub struct Target {
     /// skips them clears it.
     pub walk_hidden: bool,
     pub sends: bool,
+    /// Whether the command removes or replaces the entry at this path.
+    pub removes: bool,
+    /// Whether the command creates an entry at this path.
+    pub creates: bool,
     pub expands: bool,
     pub runtime_unknown: bool,
     pub via: Via,
     pub search: bool,
     pub command: Option<usize>,
     pub relocation_destination: Option<std::rc::Rc<Target>>,
-    /// For a walk, the basename patterns that bound every file it reads;
-    /// `None` when it reads any name.
+    /// For a copy or symbolic link source, the destination below which it
+    /// creates an entry under its own name when the destination is a
+    /// directory.
+    pub entry_destination: Option<std::rc::Rc<Target>>,
+    /// For a walk, the basename patterns that bound every file it reads, or
+    /// removes when it `removes`; `None` when it reaches any name.
     pub bounds: Option<Vec<String>>,
     /// For a hidden walk, the reads checked for it, one for each name it was
     /// narrowed to; `None` when no name narrows it, so no read is checked. A
@@ -537,9 +545,12 @@ impl Target {
             expands: false,
             runtime_unknown: false,
             sends: false,
+            removes: false,
+            creates: false,
             search: false,
             command: None,
             relocation_destination: None,
+            entry_destination: None,
             bounds: None,
             narrowed: None,
         }

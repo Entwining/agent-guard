@@ -93,6 +93,8 @@ pub(crate) fn request(value: &Value) -> Result<Request, &'static str> {
             cwd,
             zsh_executor: boolean(metadata, "zsh_executor", consumer != Consumer::Pi)?,
             config_dirs: Vec::new(),
+            credential_dirs: Vec::new(),
+            declaration_paths: Vec::new(),
             shell_observation_entries: Cell::new(0),
         },
         bytes,

@@ -151,6 +151,23 @@ pub(super) fn options(
             .any(|bound| ["-e", "--expression", "-f", "--file"].contains(&bound.name)))
     .then(|| binding.operands.first().copied())
     .flatten();
+    // An in-place edit, with BSD sed's `-I` as with `-i`, rewrites each file
+    // it reads.
+    if program == "sed"
+        && ["-i", "--in-place", "-I"]
+            .iter()
+            .any(|name| binding.has(name) || binding.values.iter().any(|bound| bound.name == *name))
+    {
+        effects.targets.extend(
+            binding
+                .operands
+                .iter()
+                .filter(|&&index| Some(index) != script)
+                .map(|&index| {
+                    Target::from_word(&args[index], cwd, host, Effect::Write, Walk::None)
+                }),
+        );
+    }
     let mut claimed = option_targets(args, binding, walk, cwd, host, effects);
     claimed.extend(script);
     Operands {

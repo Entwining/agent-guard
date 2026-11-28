@@ -23,6 +23,8 @@ fn unchanged_resource_domains_share_broad_root_checks() {
         user: None,
         zsh_executor: true,
         config_dirs: Vec::new(),
+        credential_dirs: Vec::new(),
+        declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
     };
     let table = filesystem::FirmlinkTable::from_text("");
@@ -30,6 +32,7 @@ fn unchanged_resource_domains_share_broad_root_checks() {
         let mut probe = NoProbe { calls: 0 };
         let mut inspection = Inspection {
             context: &context,
+            declaration_paths: &[],
             probe: &mut probe,
             resolver: filesystem::Resolver::new(&context.home, &table),
             gaps: Vec::new(),
@@ -59,12 +62,15 @@ fn inspection_recursion_frontier_is_independent_of_delimiter_depth() {
         user: None,
         zsh_executor: true,
         config_dirs: Vec::new(),
+        credential_dirs: Vec::new(),
+        declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
     };
     let table = filesystem::FirmlinkTable::from_text("");
     let mut probe = NoProbe { calls: 0 };
     let mut inspection = Inspection {
         context: &context,
+        declaration_paths: &[],
         probe: &mut probe,
         resolver: filesystem::Resolver::new(&context.home, &table),
         gaps: Vec::new(),
@@ -96,6 +102,8 @@ fn literal_eval_bodies_are_observed_once_in_their_scope() {
         cwd: "/project".into(),
         zsh_executor: true,
         config_dirs: Vec::new(),
+        credential_dirs: Vec::new(),
+        declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
     };
     for n in [2, 4, 8, 16, 24] {
@@ -103,6 +111,7 @@ fn literal_eval_bodies_are_observed_once_in_their_scope() {
         let catalog = filesystem::FirmlinkTable::from_text("");
         let mut inspection = Inspection {
             context: &context,
+            declaration_paths: &[],
             probe: &mut probe,
             resolver: filesystem::Resolver::new(&context.home, &catalog),
             gaps: Vec::new(),
@@ -145,6 +154,8 @@ fn catalog_initialization_fault_blocks_supported_request() {
         cwd: "/project".into(),
         zsh_executor: true,
         config_dirs: Vec::new(),
+        credential_dirs: Vec::new(),
+        declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
     };
     let mut probe = NoProbe { calls: 0 };

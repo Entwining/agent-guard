@@ -43,6 +43,8 @@ fn main() {
             user: Some("fixture-user".into()),
             zsh_executor: consumer != "pi",
             config_dirs: Vec::new(),
+            credential_dirs: Vec::new(),
+            declaration_paths: Vec::new(),
             shell_observation_entries: std::cell::Cell::new(0),
         };
         for row in &rows {

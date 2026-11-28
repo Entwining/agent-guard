@@ -22,6 +22,8 @@ pub(super) struct Bounds {
     pub execs: BTreeMap<usize, Handed>,
     /// The names it prints to standard output.
     pub printed: Handed,
+    /// What its `-delete` actions remove; `None` without one.
+    pub deleted: Option<Handed>,
 }
 
 /// The names a name filter selects; `None` when the shell fills it in at run
@@ -49,6 +51,7 @@ pub(super) fn bounds(args: &[Word], start: usize) -> Option<Bounds> {
         printed: Vec::new(),
         execs: BTreeMap::new(),
         actions: false,
+        deleted: None,
     };
     let whole = parser.or(&Handed::default(), 0)?;
     if parser.at != args.len() {
@@ -71,6 +74,7 @@ pub(super) fn bounds(args: &[Word], start: usize) -> Option<Bounds> {
     Some(Bounds {
         execs: parser.execs,
         printed,
+        deleted: parser.deleted,
     })
 }
 
@@ -80,6 +84,7 @@ struct Parser<'a> {
     printed: Vec<Handed>,
     execs: BTreeMap<usize, Handed>,
     actions: bool,
+    deleted: Option<Handed>,
 }
 
 impl Parser<'_> {
@@ -206,16 +211,37 @@ impl Parser<'_> {
                 // The command may print anything, such as a file's contents.
                 self.printed.push(Handed::default());
             }
-            "-delete" => self.actions = true,
+            "-delete" => {
+                self.actions = true;
+                self.deleted = Some(match self.deleted.take() {
+                    None => guard.clone(),
+                    Some(deleted) => Handed {
+                        files: deleted.files && guard.files,
+                        names: deleted
+                            .names
+                            .zip(guard.names.clone())
+                            .map(|(left, right)| [left, right].concat()),
+                    },
+                });
+            }
             // The named file can be standard output.
             "-fprint" | "-fprint0" | "-fls" => {
                 self.value()?;
                 self.actions = true;
                 self.printed.push(guard.clone());
             }
-            "-prune" | "-depth" | "-d" | "-empty" | "-false" | "-true" | "-follow" | "-xdev"
-            | "-x" | "-mount" | "-nouser" | "-nogroup" | "-readable" | "-writable"
-            | "-executable" | "-quit" => {}
+            // BSD find also takes `-depth n`, testing the depth below the root.
+            "-depth" => {
+                if self.peek().is_some_and(|value| {
+                    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+                    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+                }) {
+                    self.at += 1;
+                }
+            }
+            "-prune" | "-d" | "-empty" | "-false" | "-true" | "-follow" | "-xdev" | "-x"
+            | "-mount" | "-nouser" | "-nogroup" | "-readable" | "-writable" | "-executable"
+            | "-quit" => {}
             "-xtype" | "-maxdepth" | "-mindepth" | "-mtime" | "-mmin" | "-atime" | "-amin"
             | "-ctime" | "-cmin" | "-Btime" | "-Bmin" | "-newer" | "-anewer" | "-cnewer"
             | "-mnewer" | "-size" | "-user" | "-group" | "-uid" | "-gid" | "-perm" | "-links"

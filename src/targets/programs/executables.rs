@@ -22,7 +22,7 @@ pub(super) fn interpreter(
         infer_forwarded(forwarded, command, cwd, host, effects, depth);
     } else {
         effects.gaps.push(CoverageGap::InterpreterChosenRead);
-        let (code, mut claimed, line_loop) = interpreter_code(program, args);
+        let (code, mut claimed, line_loop, in_place) = interpreter_code(program, args);
         // Inline code is the program, so every operand is one of its arguments.
         let mut program_chosen = !code.is_empty();
         effects.inline |= program_chosen;
@@ -34,7 +34,7 @@ pub(super) fn interpreter(
         // early, which reads the separate file word below instead of using it.
         // Words after the entry script are the program's own arguments, whose
         // use only the program decides, unless `-n` or `-p` reads them as
-        // input files.
+        // input files or `-i` edits them in place.
         let mut options = true;
         for (index, arg) in args.iter().enumerate() {
             if claimed.contains(&index) {
@@ -69,15 +69,26 @@ pub(super) fn interpreter(
                 options = false;
                 program_chosen = true;
             } else if !options || !arg.starts_with('-') {
-                if program_chosen && !line_loop {
+                if program_chosen && !line_loop && !in_place {
                     effects
                         .targets
                         .extend(expanded_names(&args[index..], cwd, host));
                     break;
                 }
+                // An in-place edit rewrites each input file it reads.
+                let input = program_chosen;
                 options = false;
                 program_chosen = true;
                 effects.targets.push(read(arg, cwd, host, false));
+                if input && in_place {
+                    effects.targets.push(Target::from_word(
+                        arg,
+                        cwd,
+                        host,
+                        Effect::Write,
+                        Walk::None,
+                    ));
+                }
             }
         }
     }

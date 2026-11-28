@@ -2,5 +2,6 @@
 {"id":"find-extended-appdata","partition":"leading","input":{"command":"find -E $H/Library/Containers -type f"},"expected":"D"},
 {"id":"find-x-appdata","partition":"leading","input":{"command":"find -x $C -type f"},"expected":"D"},
 {"id":"find-O-appdata","partition":"leading","input":{"command":"find -O2 $C -type f"},"expected":"D"},
+{"id":"find-option-after-f-root","partition":"leading","input":{"command":"find -f public -s $C -type f"},"expected":"D"},
 {"id":"find-public","partition":"leading","input":{"command":"find -E -x public -type f"},"expected":"N"}
 ]}

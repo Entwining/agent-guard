@@ -25,7 +25,7 @@ impl Inspection<'_> {
         }
         Ok(())
     }
-    fn effect(&mut self, effect: EffectRecord) {
+    pub(super) fn effect(&mut self, effect: EffectRecord) {
         if !self.effects.contains(&effect) {
             self.effects.push(effect);
         }
@@ -49,6 +49,8 @@ impl Inspection<'_> {
         source: EffectSource,
     ) -> Result<(), CheckError> {
         crate::check_deadline(self.deadline)?;
+        // Before a relocation onto a protected name turns the role into metadata.
+        let named = target;
         let mut target = target.clone();
         if let Some(destination) = &target.relocation_destination
             && self
@@ -99,6 +101,7 @@ impl Inspection<'_> {
         } else {
             self.resolver.target(&mut target, cwd, self.probe)?
         };
+        self.declaration(named, &target, &written);
         match identity {
             Identity::Protected(kind) => {
                 // A secret in a container keeps App Data's limits as well as

@@ -48,6 +48,7 @@ pub enum EffectRecord {
         source: EffectSource,
     },
     BroadRoot,
+    DeclarationChange,
     EnvironmentDump,
     CredentialVariable,
     HostingToken,
@@ -133,6 +134,7 @@ pub struct Reason {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DenialRule {
     ResourceChange,
+    Declaration,
     AppData,
     Broad,
     File,
@@ -157,6 +159,7 @@ impl DenialRule {
     pub const fn id(self) -> &'static str {
         match self {
             Self::ResourceChange => "resource_change",
+            Self::Declaration => "declaration_change",
             Self::AppData => "app_data",
             Self::Broad => "broad_scan",
             Self::File => "credential_file",
@@ -254,6 +257,9 @@ pub enum CheckErrorKind {
     InputFailure,
     GuardFault,
     ProbeFault,
+    /// The consumer's credential directory declaration exists but cannot be
+    /// read as a list of absolute or HOME-relative directories.
+    DeclarationFault,
     ResourceLimit,
     /// Policy turns this into an inspection-budget gap before rendering.
     InspectionBudget,
@@ -270,6 +276,7 @@ impl CheckErrorKind {
             Self::InputFailure => "input_failure",
             Self::GuardFault => "guard_fault",
             Self::ProbeFault => "probe_fault",
+            Self::DeclarationFault => "declaration_fault",
             Self::ResourceLimit => "resource_limit",
             Self::InspectionBudget => "inspection_budget",
             Self::Deadline => "deadline",
@@ -288,6 +295,9 @@ impl CheckError {
             }
             CheckErrorKind::RelativeCwd => {
                 "The agent guard could not complete this check, so the call is blocked. Supply an absolute cwd in the event, then recheck the call."
+            }
+            CheckErrorKind::DeclarationFault => {
+                "The agent guard could not read its credential directory declaration, `agent-guard/credential-directories.json` in the user's configuration directory, so the call is blocked. Ask the user to make it a JSON array of directories below HOME or outside it, starting with `~/` or `/`, or to remove it, then recheck the call."
             }
             CheckErrorKind::InvalidEncoding
             | CheckErrorKind::MalformedInput
@@ -321,6 +331,7 @@ impl fmt::Display for CheckError {
             CheckErrorKind::InputFailure => "event input could not be read",
             CheckErrorKind::GuardFault => "checker failed",
             CheckErrorKind::ProbeFault => "filesystem probe failed",
+            CheckErrorKind::DeclarationFault => "credential directory declaration unreadable",
             CheckErrorKind::ResourceLimit => "checker resource limit exceeded",
             CheckErrorKind::InspectionBudget => "checker inspection budget exceeded",
             CheckErrorKind::Deadline => "checker deadline exceeded",

@@ -105,6 +105,15 @@ impl Fixture {
         }
     }
     pub fn setup(&self, row: &Value) {
+        if row["credential_dirs"].is_array() {
+            let declaration = Path::new(&self.home).join(".config/agent-guard");
+            fs::create_dir_all(&declaration).unwrap();
+            fs::write(
+                declaration.join("credential-directories.json"),
+                serde_json::to_vec(&self.credential_dirs(row)).unwrap(),
+            )
+            .unwrap();
+        }
         if let Some(files) = row["synthetic_setup"]["files"].as_object() {
             for (path, bytes) in files {
                 let path = self.expand(path);
@@ -129,15 +138,29 @@ impl Fixture {
             "pi" => Consumer::Pi,
             _ => panic!("not a consumer"),
         };
+        let config_dirs = self.config_dirs(row);
+        let declaration = agent_guard_rust::entry::declaration(&config_dirs, &self.home).unwrap();
         Context {
             consumer,
             home: self.home.clone(),
             user: Some("fixture-user".into()),
             cwd: self.expand(text(row, "cwd")),
             zsh_executor: consumer != Consumer::Pi,
-            config_dirs: self.config_dirs(row),
+            credential_dirs: declaration.dirs,
+            declaration_paths: declaration.paths,
+            config_dirs,
             shell_observation_entries: Cell::new(0),
         }
+    }
+    /// The row's synthetic declared credential directories, which `setup`
+    /// writes to the declaration that both checkers read.
+    pub fn credential_dirs(&self, row: &Value) -> Vec<String> {
+        row["credential_dirs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|dir| self.expand(dir.as_str().unwrap()))
+            .collect()
     }
     /// The row's synthetic config-location environment.
     pub fn config_dirs(&self, row: &Value) -> Vec<agent_guard_rust::record::ConfigDir> {
