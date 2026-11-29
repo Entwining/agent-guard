@@ -457,21 +457,7 @@ fn file_url(context: &mut Context<'_>, index: usize, url: &str) {
         return;
     }
     let path = url[5..].strip_prefix("//").unwrap_or(&url[5..]);
-    let mut decoded = String::new();
-    let mut at = 0;
-    while at < path.len() {
-        if path.as_bytes()[at] == b'%'
-            && let Some(pair) = path.get(at + 1..at + 3)
-            && let Ok(value) = u8::from_str_radix(pair, 16)
-        {
-            decoded.push(char::from(value));
-            at += 3;
-        } else {
-            let ch = path[at..].chars().next().unwrap_or_default();
-            decoded.push(ch);
-            at += ch.len_utf8();
-        }
-    }
+    let decoded = crate::filesystem::decode_percent(path);
     let target = context.add(&decoded, Some(index), Effect::Read, None);
     target.via = Via::Operand;
     target.glob = decoded.contains(['[', '{']);

@@ -117,6 +117,25 @@ pub(crate) fn strip_file_url(path: &str) -> &str {
     }
 }
 
+/// A URL path with its `%XX` escapes decoded as UTF-8 bytes.
+pub(crate) fn decode_percent(path: &str) -> String {
+    let mut decoded = Vec::new();
+    let mut at = 0;
+    while at < path.len() {
+        if path.as_bytes()[at] == b'%'
+            && let Some(pair) = path.get(at + 1..at + 3)
+            && let Ok(value) = u8::from_str_radix(pair, 16)
+        {
+            decoded.push(value);
+            at += 3;
+        } else {
+            decoded.push(path.as_bytes()[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
 pub(super) fn unfirmlink(path: &str) -> String {
     unfirmlink_path(path).to_owned()
 }

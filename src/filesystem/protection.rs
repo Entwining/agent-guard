@@ -358,6 +358,7 @@ pub(super) const SENSITIVE: &[&str] = &[
     "**/.kube/config",
     "**/.pypirc",
     "**/.pgpass",
+    "**/.sentryclirc",
     "**/.cargo/credentials*",
     // Cargo's current stored name, which a walk's `*.toml` bound selects
     // although it does not identify the `credentials*` variants.

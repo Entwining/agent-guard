@@ -107,3 +107,15 @@ pub(super) const HEXDUMP: Grammar = Grammar {
 // OpenSSL commands share these output options; the others keep the read role.
 pub(super) const OPENSSL: Grammar =
     Grammar::partial(Syntax::Words, &[("-out -keyout -writerand", Write)]);
+
+// The sqlite3 shell also accepts each option with two dashes.
+pub(super) const SQLITE3: Grammar = Grammar::partial(
+    Syntax::Words,
+    &[
+        ("-init --init", Read),
+        (
+            "-cmd --cmd -hexkey --hexkey -key --key -maxsize --maxsize -newline --newline -nonce --nonce -nullvalue --nullvalue -separator --separator -textkey --textkey -vfs --vfs",
+            Name,
+        ),
+    ],
+);

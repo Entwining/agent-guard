@@ -117,6 +117,85 @@ const STORES: &[Store] = &[
         variables: &[(ConfigVariable::XdgConfigHome, "/pnpm")],
         files: &["auth.ini", "config.yaml", "rc"],
     },
+    Store {
+        dir: ".orbstack/ssh",
+        variables: &[],
+        files: &["id_ed25519"],
+    },
+    // twg keeps file-backed sessions in `auth-profiles.json` and `twg admin`
+    // credentials in `admin-auth.conf`; it still reads the other `.conf` files
+    // of earlier releases, and `auth.conf` from `~/.twg`.
+    Store {
+        dir: ".config/twg",
+        variables: &[
+            (ConfigVariable::TwgConfigDir, ""),
+            (ConfigVariable::XdgConfigHome, "/twg"),
+        ],
+        files: &[
+            "auth-profiles.json",
+            "auth.conf",
+            "auth_oauth.conf",
+            "auth_api.conf",
+            "auth_oauth_stg.conf",
+            "auth_api_stg.conf",
+            "admin-auth.conf",
+        ],
+    },
+    Store {
+        dir: ".twg",
+        variables: &[],
+        files: &["auth.conf"],
+    },
+    // Sentry CLI keeps tokens in a SQLite database, whose write-ahead log or
+    // rollback journal holds recent pages, and migrates its JSON predecessor
+    // into the database, keeping the file when migration fails; it keeps
+    // using `~/.sentry` where an older release left either.
+    Store {
+        dir: ".config/sentry",
+        variables: &[
+            (ConfigVariable::SentryConfigDir, ""),
+            (ConfigVariable::XdgConfigHome, "/sentry"),
+        ],
+        files: &["cli.db", "cli.db-wal", "cli.db-journal", "config.json"],
+    },
+    Store {
+        dir: ".sentry",
+        variables: &[],
+        files: &["cli.db", "cli.db-wal", "cli.db-journal", "config.json"],
+    },
+    // pup names each token file after the Datadog site, and still reads the
+    // Application Support directory of earlier macOS releases.
+    Store {
+        dir: ".config/pup",
+        variables: &[
+            (ConfigVariable::PupConfigDir, ""),
+            (ConfigVariable::XdgConfigHome, "/pup"),
+        ],
+        files: PUP_TOKENS,
+    },
+    Store {
+        dir: "Library/Application Support/pup",
+        variables: &[],
+        files: PUP_TOKENS,
+    },
+    Store {
+        dir: ".config/slackcli",
+        variables: &[],
+        files: &["workspaces.json"],
+    },
+];
+
+/// pup's token file for each Datadog site it recognizes.
+const PUP_TOKENS: &[&str] = &[
+    "tokens_datadoghq_com.json",
+    "tokens_us3_datadoghq_com.json",
+    "tokens_us5_datadoghq_com.json",
+    "tokens_ap1_datadoghq_com.json",
+    "tokens_ap2_datadoghq_com.json",
+    "tokens_uk1_datadoghq_com.json",
+    "tokens_datadoghq_eu.json",
+    "tokens_ddog_gov_com.json",
+    "tokens_datad0g_com.json",
 ];
 
 pub(super) struct Location {

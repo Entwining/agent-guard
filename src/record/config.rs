@@ -13,10 +13,13 @@ pub enum ConfigVariable {
     SnowflakeHome,
     DbtEngineProfilesDir,
     DbtProfilesDir,
+    TwgConfigDir,
+    SentryConfigDir,
+    PupConfigDir,
 }
 
 impl ConfigVariable {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 15] = [
         Self::XdgConfigHome,
         Self::GhConfigDir,
         Self::GlabConfigDir,
@@ -29,6 +32,9 @@ impl ConfigVariable {
         Self::SnowflakeHome,
         Self::DbtEngineProfilesDir,
         Self::DbtProfilesDir,
+        Self::TwgConfigDir,
+        Self::SentryConfigDir,
+        Self::PupConfigDir,
     ];
 
     pub fn name(self) -> &'static str {
@@ -45,6 +51,9 @@ impl ConfigVariable {
             Self::SnowflakeHome => "SNOWFLAKE_HOME",
             Self::DbtEngineProfilesDir => "DBT_ENGINE_PROFILES_DIR",
             Self::DbtProfilesDir => "DBT_PROFILES_DIR",
+            Self::TwgConfigDir => "TWG_CONFIG_DIR",
+            Self::SentryConfigDir => "SENTRY_CONFIG_DIR",
+            Self::PupConfigDir => "PUP_CONFIG_DIR",
         }
     }
 }

@@ -134,6 +134,7 @@ pub(super) fn options(
         "base64" => &grammars::BASE64,
         "hexdump" => &grammars::HEXDUMP,
         "openssl" => &grammars::OPENSSL,
+        "sqlite3" => &grammars::SQLITE3,
         _ => {
             return Operands {
                 walk,
@@ -168,13 +169,63 @@ pub(super) fn options(
                 }),
         );
     }
+    // sqlite3 opens its first operand and runs the others as SQL.
+    let sql: Vec<usize> = if program == "sqlite3" {
+        binding.operands.iter().skip(1).copied().collect()
+    } else {
+        Vec::new()
+    };
+    // The sqlite3 shell opens a `file:` URI database at the path it names,
+    // or in memory.
+    let uri = (program == "sqlite3")
+        .then(|| binding.operands.first().copied())
+        .flatten()
+        .filter(|&index| !args[index].globs && !args[index].shell_matches)
+        .and_then(|index| {
+            let database = sqlite_uri(&args[index].text)?;
+            if let Some(path) = database {
+                effects.targets.push(Target::from_word(
+                    &args[index].with_text(path),
+                    cwd,
+                    host,
+                    Effect::Read,
+                    walk,
+                ));
+            }
+            Some(index)
+        });
     let mut claimed = option_targets(args, binding, walk, cwd, host, effects);
     claimed.extend(script);
+    claimed.extend(sql);
+    claimed.extend(uri);
     Operands {
         walk,
         claimed,
         literal: true,
     }
+}
+
+/// What an SQLite URI filename opens: `None` when the text is a plain file
+/// name, as is any spelling but a lowercase `file:`, and otherwise the
+/// decoded path after its authority, or no file for an in-memory database.
+fn sqlite_uri(text: &str) -> Option<Option<String>> {
+    let uri = text.strip_prefix("file:")?;
+    let (uri, _) = uri.split_once('#').unwrap_or((uri, ""));
+    let (path, query) = uri.split_once('?').unwrap_or((uri, ""));
+    // SQLite decodes each parameter and applies each `mode` in turn, so the
+    // last one decides.
+    if query
+        .rsplit('&')
+        .map(crate::filesystem::decode_percent)
+        .find_map(|parameter| parameter.strip_prefix("mode=").map(str::to_owned))
+        .is_some_and(|mode| mode == "memory")
+    {
+        return Some(None);
+    }
+    let path = path.strip_prefix("//").map_or(path, |authority| {
+        authority.find('/').map_or("", |at| &authority[at..])
+    });
+    Some((!path.is_empty()).then(|| crate::filesystem::decode_percent(path)))
 }
 
 pub(super) fn unknown(program: &str, args: &[Word], effects: &mut Effects) {

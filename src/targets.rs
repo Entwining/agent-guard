@@ -5,7 +5,7 @@ use crate::record::{Direction, Effect, HostFacts, Role, Via, Walk, Word};
 mod clients;
 mod resource_changes;
 mod secrets;
-const READERS: &str = "cat head tail less more bat sed awk jq yq base64 xxd od strings diff openssl plutil cp tee tar source . sort uniq cut nl fold rev paste comm join iconv hexdump hd zcat gzcat bzcat xzcat ag ack tac column pr vim vi nvim view perl ruby dd scp rsync zip ed ex hg svn sh bash zsh dash ksh wget php zgrep zless zmore";
+const READERS: &str = "cat head tail less more bat sed awk jq yq base64 xxd od strings diff openssl plutil cp tee tar source . sort uniq cut nl fold rev paste comm join iconv hexdump hd zcat gzcat bzcat xzcat ag ack tac column pr vim vi nvim view perl ruby dd scp rsync zip ed ex hg svn sh bash zsh dash ksh wget php zgrep zless zmore sqlite3";
 /// Readers that can list or recurse into a directory operand (`diff -r`,
 /// `zgrep -r`, `openssl rehash`, an editor's directory listing, `zip -r`, a
 /// version-control status); the other readers read only the files they name.

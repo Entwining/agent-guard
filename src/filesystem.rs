@@ -79,8 +79,8 @@ pub enum Identity {
 
 use fold::fold;
 pub(crate) use paths::{
-    absolute_input, absolute_pattern, descriptor_path, literal_shell_pattern, resolve_tool_path,
-    strip_file_url, strip_path_aliases,
+    absolute_input, absolute_pattern, decode_percent, descriptor_path, literal_shell_pattern,
+    resolve_tool_path, strip_file_url, strip_path_aliases,
 };
 pub use paths::{expand_home, normalize};
 use paths::{unfirmlink, unfirmlink_path};
