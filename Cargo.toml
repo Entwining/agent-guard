@@ -63,7 +63,7 @@ serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.1"
 signal-hook = "=0.4.6"
 tempfile = "=3.27.0"
-nix = { version = "=0.31.3", default-features = false, features = ["fs", "signal", "process"] }
+nix = { version = "=0.31.4", default-features = false, features = ["fs", "signal", "process"] }
 rustix = { version = "=1.1.6", features = ["process", "fs"] }
 
 # The parser-comparison test and the calibration example check brush-parser's spans against tree-sitter-bash.
