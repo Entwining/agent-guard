@@ -77,6 +77,9 @@ fn infer_subcommand(
         let value = bound.value.word(&args[index..]);
         match bound.value.effect {
             Effect::Name => {}
+            Effect::Read if bound.name == "-L" => {
+                infer_line_range(&value, base, cwd, host, effects)
+            }
             Effect::Read => add(&value.text, &value, Effect::Read, Walk::None, effects),
             effect => {
                 effects
@@ -129,6 +132,36 @@ fn infer_subcommand(
             Some(magic) => add(magic.path, arg, effect, walk, effects),
             None => add(arg, arg, effect, walk, effects),
         }
+    }
+}
+
+/// `-L` names its file after a line range or `:funcname`, and the range, a
+/// regex in it and the file name may each contain a colon, so the text after
+/// any colon may be the file. Without a literal colon the shell supplies the
+/// range, so the whole value may be.
+fn infer_line_range(
+    value: &Word,
+    base: &str,
+    cwd: &str,
+    host: HostFacts<'_>,
+    effects: &mut Effects,
+) {
+    let mut files: Vec<&str> = value
+        .text
+        .match_indices(':')
+        .map(|(colon, _)| &value.text[colon + 1..])
+        .collect();
+    if files.is_empty() {
+        files.push(&value.text);
+    }
+    for file in files {
+        effects.targets.push(Target::from_word(
+            &value.with_text(crate::filesystem::normalize(file, base, "")),
+            cwd,
+            host,
+            Effect::Read,
+            Walk::None,
+        ));
     }
 }
 
@@ -256,7 +289,27 @@ fn subcommand_options(sub: &str) -> &'static Grammar {
             }
         }
         "diff" | "log" | "show" | "whatchanged" | "diff-tree" | "diff-index" | "diff-files"
-        | "range-diff" => &const { Grammar::partial(Syntax::Getopt, &[("--output", Write)]) },
+        | "range-diff" => {
+            // Every short option of git-log, git-diff and git-show that takes a
+            // separate value is listed: in a group such as `-IS .env`, `-I`
+            // takes `S`, and an unlisted `-I` would leave `.env` to `-S`.
+            // Options that take only a glued value (`-B`, `-C`, `-M`, `-U`,
+            // `-X`) are left out: read as a group of letters, no value Git
+            // accepts for them ends in one that takes the next word.
+            &const {
+                Grammar::partial(
+                    Syntax::Getopt,
+                    &[
+                        ("--output", Write),
+                        ("-L -O", Read),
+                        (
+                            "-S -G -I -l -n --find-object --diff-filter --grep --grep-reflog --author --committer --max-count --skip --since --after --until --before --date",
+                            Name,
+                        ),
+                    ],
+                )
+            }
+        }
         "archive" => {
             &const {
                 Grammar::partial(
