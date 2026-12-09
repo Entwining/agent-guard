@@ -35,25 +35,26 @@ pub(super) fn infer(program: &str, args: &[Word], effects: &mut Effects) {
         }
         _ => {}
     }
+    let words: Vec<&str> = args.iter().map(Word::as_str).collect();
     effects.stored_secret = match program {
         "gcloud" => args
             .iter()
             .any(|arg| ["print-access-token", "print-identity-token"].contains(&arg.as_str())),
         "az" => arg(0) == "account" && arg(1) == "get-access-token",
         "aws" => arg(0) == "configure" && arg(1) == "get" && secret_name(arg(2)),
-        "npm" => {
-            arg(0) == "config"
-                && arg(1) == "get"
-                && ["auth", "token", "password"]
-                    .iter()
-                    .any(|name| arg(2).to_ascii_lowercase().contains(name))
-        }
+        // npm masks credentials in its listings.
+        "npm" => !help(args) && npmrc_prints_secret(&words, false),
+        // Older pnpm releases, such as 10.x, print every setting unmasked
+        // for `config list` and a `config get` without a key, and a project
+        // key's raw value; the guard cannot tell which release a project
+        // runs.
+        "pnpm" => !help(args) && npmrc_prints_secret(&words, true),
         "kubectl" => {
             arg(0) == "config" && arg(1) == "view" && args.iter().any(|arg| arg == "--raw")
         }
         // Maskey prints the entry's value to any stdout but a terminal, and
         // only usage with a help flag.
-        "mk" => arg(0) == "get" && !args.iter().any(|arg| arg == "-h" || arg == "--help"),
+        "mk" => arg(0) == "get" && !help(args),
         "envchain" => {
             ["--list", "-l"].contains(&arg(0))
                 && args[1..]
@@ -78,6 +79,43 @@ pub(super) fn infer(program: &str, args: &[Word], effects: &mut Effects) {
         "mk" => arg(0) != "run" && args.iter().any(|arg| arg == "--stdin"),
         _ => false,
     };
+}
+
+/// Whether an npm or pnpm command prints a registry credential from
+/// `.npmrc`. `get` is both clients' shorthand for `config get`, which lists
+/// every setting without a key, as `config list` does; `lists` says whether
+/// those listings print credentials unmasked.
+fn npmrc_prints_secret(words: &[&str], lists: bool) -> bool {
+    match words {
+        ["config" | "c", "list", ..] => lists,
+        ["config" | "c", "get", keys @ ..] | ["get", keys @ ..] => {
+            if keys.is_empty() {
+                lists
+            } else {
+                keys.iter().any(|key| npmrc_secret_key(key))
+            }
+        }
+        _ => false,
+    }
+}
+
+/// A key whose name, after the scope or registry it is set for, mentions a
+/// credential, such as `_auth` or `//host/:_authToken`.
+fn npmrc_secret_key(key: &str) -> bool {
+    let name = key
+        .rsplit_once(':')
+        .map_or(key, |(_, name)| name)
+        .to_ascii_lowercase();
+    ["auth", "token", "password"]
+        .iter()
+        .any(|part| name.contains(part))
+}
+
+/// A help request, which prints usage instead of running the command.
+fn help(args: &[Word]) -> bool {
+    args.iter()
+        .take_while(|arg| *arg != "--")
+        .any(|arg| arg == "-h" || arg == "--help")
 }
 
 // Cobra accepts `-g` and `--host` before `config`, between `config` and

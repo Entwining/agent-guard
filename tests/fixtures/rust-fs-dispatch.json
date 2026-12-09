@@ -87,6 +87,7 @@
  ,{"id":"project-ssh-config","partition":"ssh-scope","tool":"Bash","input":{"command":"cat $P/.ssh/config"},"synthetic_setup":{"files":{"$P/.ssh/config":"synthetic public config\n"}},"expected":"N"}
  ,{"id":"home-ssh-public-key","partition":"ssh-scope","tool":"Bash","input":{"command":"cat $H/.ssh/id_rsa.pub"},"synthetic_setup":{"files":{"$H/.ssh/id_rsa.pub":"synthetic public key\n"}},"expected":"N"}
  ,{"id":"ssh-tool-search","partition":"ssh-scope","tool":"Grep","input":{"path":"$P/.ssh"},"expected":"D","reason":"private material in the named .ssh directory","reason_absent":"private ~/.ssh material","alternative":"exact public key"}
+ ,{"id":"credential-file-setting-advice","partition":"refusal-advice","tool":"Bash","input":{"command":"cat .npmrc"},"expected":"D","reason":"[policy:agent-guard/credential_file]","alternative":"read one non-secret setting through the client that owns the file, such as `npm config get registry`"}
  ,{"id":"deadline-advice","partition":"refusal-advice","tool":"Bash","input":{"command":"true"},"expired_deadline":true,"expected":"F","reason":"deadline","alternative":"Split the work into smaller calls","reason_absent":"repair the failed check"}
  ,{"id":"rename-protected-ssh","partition":"resource-change","tool":"Bash","input":{"command":"mv $H/.ssh/id_example $H/.ssh/id_second"},"expected":"N"}
  ,{"id":"rename-protected-pem","partition":"resource-change","tool":"Bash","input":{"command":"mv $H/.ssh/a.pem $H/.ssh/b.pem"},"expected":"N"}

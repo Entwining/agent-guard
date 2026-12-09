@@ -54,9 +54,10 @@ fn partition(name: &str) {
                         "{}",
                         row["id"]
                     );
+                }
+                if let Some(reason) = row["reason_contains"].as_str() {
                     assert!(
-                        wire.stderr
-                            .contains(row["reason_contains"].as_str().unwrap()),
+                        wire.stderr.contains(reason),
                         "{}: {}",
                         row["id"],
                         wire.stderr

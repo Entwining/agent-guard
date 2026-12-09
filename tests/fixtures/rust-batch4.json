@@ -1772,6 +1772,120 @@
     },
     {
       "cwd": "$H/project",
+      "id": "pnpm-config-get-token",
+      "partition": "secret",
+      "source": "pnpm config get //registry.example.test/:_authToken",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-get-shorthand-token",
+      "partition": "secret",
+      "source": "pnpm get //registry.example.test/:_authToken",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-list",
+      "partition": "secret",
+      "source": "pnpm config list --json",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-get-without-key",
+      "partition": "secret",
+      "source": "pnpm c get",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-control",
+      "partition": "secret",
+      "source": "pnpm config get save-exact",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-set-control",
+      "partition": "secret",
+      "source": "pnpm config set save-exact true",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-get-without-key",
+      "partition": "secret",
+      "source": "pnpm get",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-config-get-every-key",
+      "partition": "secret",
+      "source": "npm config get save-exact //registry.example.test/:_authToken",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-get-registry-basic-auth",
+      "partition": "secret",
+      "source": "pnpm config get //registry.example.test/:_auth",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-list-help",
+      "partition": "secret",
+      "source": "pnpm config list --help",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-get-short-help",
+      "partition": "secret",
+      "source": "pnpm config get -h",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-config-get-help-after-double-dash-is-a-key",
+      "partition": "secret",
+      "source": "npm config get my_token -- -h",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-config-get-auth-setting",
+      "partition": "secret",
+      "source": "npm config get always-auth",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-config-get-scope-registry",
+      "partition": "secret",
+      "source": "npm config get @auth0:registry",
+      "expected": "N"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-config-list-masked",
+      "partition": "secret",
+      "source": "npm config list",
+      "expected": "N"
+    },
+    {
+      "cwd": "$H/project",
       "id": "kubectl-control",
       "partition": "secret",
       "source": "kubectl config view",
