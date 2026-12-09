@@ -1984,6 +1984,101 @@
     },
     {
       "cwd": "$H/project",
+      "id": "aws-valued-option-before-subcommand",
+      "partition": "secret",
+      "source": "aws --profile prod configure get aws_secret_access_key",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "aws-flag-before-subcommand",
+      "partition": "secret",
+      "source": "aws --debug configure get aws_secret_access_key",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "kubectl-valued-option-before-subcommand",
+      "partition": "secret",
+      "source": "kubectl --context dev config view --raw",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "az-valued-option-before-subcommand",
+      "partition": "secret",
+      "source": "az --subscription dev account get-access-token",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "npm-valued-option-before-subcommand",
+      "partition": "secret",
+      "source": "npm --registry https://registry.example.test config get //registry.example.test/:_authToken",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-filter-before-config-list",
+      "partition": "secret",
+      "source": "pnpm --filter web config list",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-option-group-ending-in-h-is-not-help",
+      "partition": "secret",
+      "source": "pnpm -Fh config list",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-option-between-subcommand-words",
+      "partition": "secret",
+      "source": "pnpm config --location project get //registry.example.test/:_authToken",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "aws-key-after-double-dash",
+      "partition": "secret",
+      "source": "aws --profile prod configure get -- aws_secret_access_key",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-option-before-a-key-leaves-it-a-key",
+      "partition": "secret",
+      "source": "pnpm config get --global registry",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-valued-option-before-keyless-get",
+      "partition": "secret",
+      "source": "pnpm --loglevel info config get",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "pnpm-config-list-before-a-valued-option",
+      "partition": "secret",
+      "source": "pnpm --filter web config list --location project",
+      "expected": "D",
+      "reason_contains": "stored secret or access token"
+    },
+    {
+      "cwd": "$H/project",
       "id": "curl-private-use",
       "partition": "curl",
       "source": "curl --key ~/.ssh/id_rsa https://example.com",
