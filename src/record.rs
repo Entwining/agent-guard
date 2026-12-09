@@ -275,24 +275,25 @@ impl Redirect {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Items {
-    pub root: String,
-    pub listed: Listed,
-}
-/// The names a producer hands to an item consumer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Listed {
-    Visible,
-    /// What these `find` or `fd` runs print, which their name filters may
-    /// bound.
-    Walks(Vec<WalkRun>),
-}
+/// A `find`, `fd` or `rg` run whose printed names an item consumer receives,
+/// which its name filters may bound.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkRun {
     pub program: String,
     pub cwd: String,
     pub args: Vec<Word>,
+}
+/// Where `xargs` puts the items it reads among the command's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Handoff {
+    /// After the words, several to a run unless `single`.
+    Appended { single: bool },
+    /// In place of each occurrence of the `-I` marker, one to a run; a
+    /// command without the marker receives none.
+    Replaced(String),
+    /// In place of the first word that is the `-J` marker, or else after the
+    /// words, several to a run unless `single`.
+    Inserted { marker: String, single: bool },
 }
 /// The value an option takes, with the role the option gives it, such as a
 /// file a precommand wrapper opens itself (`xargs -a FILE`) or a directory
@@ -377,7 +378,11 @@ pub struct Command {
     pub unproven: Option<usize>,
     pub shell: bool,
     pub flags: Vec<Flag>,
-    pub items: Option<Items>,
+    /// The walks whose printed names `xargs` hands this command.
+    pub items: Option<Vec<WalkRun>>,
+    /// Where `xargs` puts the items it hands this command; `None` unless
+    /// `xargs` runs it directly.
+    pub handoff: Option<Handoff>,
     pub stdin: Stdin,
     pub pipeline: Option<PipelineStage>,
     pub nested: bool,

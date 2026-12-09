@@ -152,6 +152,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             shell: resolved.shell,
             flags: Vec::new(),
             items: None,
+            handoff: resolved.handoff,
             stdin: match (stream, scope.piped) {
                 (true, _) => Stdin::Stream,
                 (false, true) => Stdin::Inherited,

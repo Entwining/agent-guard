@@ -1,5 +1,5 @@
 use super::*;
-use crate::record::WalkRun;
+use crate::record::{Handoff, WalkRun};
 use std::collections::BTreeMap;
 
 /// What a listing's arguments say about its walk.
@@ -10,6 +10,9 @@ struct Listing {
     base: String,
     /// Where an fd command to run starts.
     child_at: Option<usize>,
+    /// Whether one run of that command receives several names: `-X`
+    /// without `--batch-size 1`.
+    several: bool,
     /// Whether it shows hidden names.
     hidden: bool,
     /// Where a find expression starts.
@@ -31,6 +34,7 @@ pub(super) fn infer_listing(
         paths,
         base,
         child_at,
+        several,
         hidden,
         expression,
         bounds,
@@ -38,9 +42,6 @@ pub(super) fn infer_listing(
     if program == "find" {
         find_outputs(args, expression, cwd, host, effects);
     }
-    let item_root = paths
-        .first()
-        .map_or_else(|| base.clone(), |path| path.text.clone());
     let deleted = bounds.as_ref().and_then(|bounds| bounds.deleted.as_ref());
     for path in &paths {
         let mut target = Target::from_word(path, cwd, host, Effect::List, Walk::Visible);
@@ -57,64 +58,52 @@ pub(super) fn infer_listing(
     }
     // A name bound limits what a walk hands on to the files it can name, as
     // a search filter limits a walk, so those files are read instead.
-    let children: Vec<(usize, usize)> = if let Some(index) = child_at {
-        vec![(index, args.len())]
+    let children: Vec<(usize, usize, bool)> = if let Some(index) = child_at {
+        vec![(index, args.len(), several)]
     } else if program == "find" {
         args.iter()
             .enumerate()
             .filter(|(_, arg)| ["-exec", "-execdir", "-ok", "-okdir"].contains(&arg.as_str()))
             .map(|(index, _)| {
+                let end = args[index + 1..]
+                    .iter()
+                    .position(|arg| arg == ";" || arg == "+")
+                    .map_or(args.len(), |end| index + 1 + end);
                 (
                     index + 1,
-                    args[index + 1..]
-                        .iter()
-                        .position(|arg| arg == ";" || arg == "+")
-                        .map_or(args.len(), |end| index + 1 + end),
+                    end,
+                    args.get(end).is_some_and(|word| word == "+"),
                 )
             })
             .collect()
     } else {
         Vec::new()
     };
-    for (start, end) in children {
+    for (start, end, several) in children {
+        // fd and find refuse to run an empty command.
+        if start == end {
+            continue;
+        }
         let mut nested = child(command, &args[start..end], &base);
-        // A batch placeholder becomes one argument per match, so the arguments
-        // from it onward lose their written positions.
-        if program == "fd" && ["-X", "--exec-batch"].contains(&args[start - 1].as_str()) {
-            let placeholders = ["{}", "{/}", "{//}", "{.}", "{/.}"];
-            if let Some(first) = nested.argv.iter().position(|word| {
-                placeholders
-                    .iter()
-                    .any(|placeholder| word.contains(placeholder))
-            }) {
-                for word in &mut nested.argv[first..] {
-                    word.fixed_position = false;
-                }
+        let placed = if program == "fd" {
+            if !place_names(&mut nested.argv, 1, &FD_PLACEHOLDERS, several) {
+                nested.argv.extend(names(several));
             }
-        }
-        if program == "fd" {
-            nested.items = Some(crate::record::Items {
-                root: item_root.clone(),
-                listed: crate::record::Listed::Visible,
-            });
-        }
+            true
+        } else {
+            place_names(&mut nested.argv, 1, &["{}"], several)
+        };
         let result = infer_at(&nested, &base, host, depth + 1);
-        if hidden
-            && args.get(start).is_some_and(|name| content_consumer(name))
-            && let Some(find::Handed {
-                names: Some(names),
-                files,
-            }) = bounds
+        if placed && reads_names(&nested.argv[1..], &result) {
+            let exec = bounds
                 .as_ref()
                 .and_then(|bounds| bounds.execs.get(&(start - 1)))
-        {
+                .cloned()
+                .unwrap_or_default();
             effects.targets.extend(handed(
-                paths
-                    .iter()
-                    .map(|path| narrowed_walk(path, names, cwd, host))
-                    .collect(),
+                handed_roots(&paths, cwd, host, hidden, exec.names.as_deref()),
                 &result.targets,
-                *files,
+                exec.files,
             ));
         }
         effects.targets.extend(result.targets);
@@ -122,6 +111,70 @@ pub(super) fn infer_listing(
         effects.code.extend(result.code);
         effects.inline |= result.inline;
     }
+}
+
+const FD_PLACEHOLDERS: [&str; 5] = ["{}", "{/}", "{//}", "{.}", "{/.}"];
+
+/// Puts `{}` in place of each of `markers` inside the words of `argv` from
+/// `from` on, repeating each such word when a run receives `several` names,
+/// so that the command's adapter sees both the first name's role and the
+/// later names'. Returns whether any marker stood there.
+fn place_names(argv: &mut Vec<Word>, from: usize, markers: &[&str], several: bool) -> bool {
+    let mut placed = false;
+    for word in argv.split_off(from) {
+        if markers.iter().any(|marker| word.contains(marker)) {
+            let text = markers
+                .iter()
+                .fold(word.text.clone(), |text, marker| text.replace(marker, "{}"));
+            let word = word.with_text(text);
+            if several {
+                argv.push(word.clone());
+            }
+            argv.push(word);
+            placed = true;
+        } else {
+            argv.push(word);
+        }
+    }
+    placed
+}
+
+/// The words that stand for the names a run receives.
+fn names(several: bool) -> Vec<Word> {
+    vec![Word::literal("{}".into()); 1 + usize::from(several)]
+}
+
+/// Puts `{}` in `argv` from `from` on where `xargs` puts its items, and
+/// returns whether it puts any there.
+pub(super) fn place_items(argv: &mut Vec<Word>, from: usize, handoff: &Handoff) -> bool {
+    let (marker, single) = match handoff {
+        Handoff::Replaced(marker) => return place_names(argv, from, &[marker], false),
+        Handoff::Inserted { marker, single } => (Some(marker), *single),
+        Handoff::Appended { single } => (None, *single),
+    };
+    let at = marker
+        .and_then(|marker| argv[from..].iter().position(|word| word == marker.as_str()))
+        .map_or(argv.len(), |at| {
+            argv.remove(from + at);
+            from + at
+        });
+    argv.splice(at..at, names(!single));
+    true
+}
+
+/// Whether a command whose `args` hold `{}` where it receives each name a
+/// walk prints reads the file it names: it reads `{}`, places the name into
+/// shell code it runs, or runs code that picks its own reads.
+pub(super) fn reads_names(args: &[Word], result: &Effects) -> bool {
+    result.gaps.contains(&CoverageGap::InterpreterChosenRead)
+        || result.code.iter().any(|code| code.contains("{}"))
+        || args
+            .iter()
+            .any(|word| word.role == Role::ObservedShellCode && word.contains("{}"))
+        || result
+            .targets
+            .iter()
+            .any(|target| target.effect == Effect::Read && target.unresolved.contains("{}"))
 }
 
 /// Narrowed walks whose names a consumer reads as it reads its own operands:
@@ -146,61 +199,82 @@ pub(super) fn handed(mut walks: Vec<Target>, consumer: &[Target], files: bool) -
     walks
 }
 
-fn content_consumer(name: &str) -> bool {
-    [
-        "cat", "head", "tail", "less", "more", "bat", "sed", "awk", "jq", "yq", "base64", "xxd",
-        "od", "strings", "sort", "uniq", "cut", "nl", "sh", "bash", "zsh", "python", "python3",
-        "node", "ruby", "perl", "grep", "rg", "ag", "ack",
-    ]
-    .contains(&name)
+/// The walks through which a consumer reads the names a walk prints.
+pub(super) struct Printed {
+    pub walks: Vec<Target>,
+    /// Whether its filters bound the names, and with them the walks.
+    pub bounded: bool,
+    /// Whether it prints only regular files.
+    pub files: bool,
 }
 
-/// The hidden names a walk prints.
-pub(super) enum Printed {
-    NoHidden,
-    /// It may print any hidden name.
-    Unbounded,
-    /// The walks that read them, narrowed to the names its filters bound, and
-    /// whether it prints only regular files.
-    Bounded(Vec<Target>, bool),
-}
-
-pub(super) fn printed_walks(run: &WalkRun, host: HostFacts<'_>) -> Printed {
+/// What a walk hands an item consumer; `None` for a ripgrep search, which
+/// prints matches of files it reads itself.
+pub(super) fn printed_walks(run: &WalkRun, host: HostFacts<'_>) -> Option<Printed> {
     // The producer's own effects belong to its own command record, and its
     // argv positions mean nothing to the consumer.
-    let Listing {
-        mut paths,
-        base,
-        hidden,
-        bounds,
-        ..
-    } = listing_arguments(
-        &run.program,
-        &run.args,
-        &run.cwd,
-        host,
-        &mut Effects::default(),
-    );
-    if !hidden {
-        return Printed::NoHidden;
-    }
-    let Some(find::Handed {
-        names: Some(names),
-        files,
-    }) = bounds.map(|bounds| bounds.printed)
-    else {
-        return Printed::Unbounded;
+    let (paths, hidden, handed) = if run.program == "rg" {
+        let (roots, hidden, names) = super::search::rg_listing(&run.args, &run.cwd, host)?;
+        (
+            roots,
+            hidden,
+            find::Handed {
+                names,
+                files: false,
+            },
+        )
+    } else {
+        let Listing {
+            paths,
+            hidden,
+            bounds,
+            ..
+        } = listing_arguments(
+            &run.program,
+            &run.args,
+            &run.cwd,
+            host,
+            &mut Effects::default(),
+        );
+        (
+            paths,
+            hidden,
+            bounds.map(|bounds| bounds.printed).unwrap_or_default(),
+        )
     };
-    if paths.is_empty() {
-        paths.push(Word::literal(base));
-    }
-    Printed::Bounded(
-        paths
+    Some(Printed {
+        walks: handed_roots(&paths, &run.cwd, host, hidden, handed.names.as_deref()),
+        bounded: handed.names.is_some(),
+        files: handed.files,
+    })
+}
+
+/// The walks through which a consumer reads the names below `roots`, which
+/// `names` bound when given.
+fn handed_roots(
+    roots: &[Word],
+    cwd: &str,
+    host: HostFacts<'_>,
+    hidden: bool,
+    names: Option<&[String]>,
+) -> Vec<Target> {
+    // Narrowed reads find their names in any hidden directory, which a walk
+    // that shows no hidden name does not enter.
+    if let Some(names) = names.filter(|_| hidden) {
+        return roots
             .iter()
-            .map(|path| narrowed_walk(path, &names, &run.cwd, host))
-            .collect(),
-        files,
-    )
+            .map(|root| narrowed_walk(root, names, cwd, host))
+            .collect();
+    }
+    let walk = if hidden { Walk::Hidden } else { Walk::Visible };
+    roots
+        .iter()
+        .map(|root| {
+            let mut target = Target::from_word(root, cwd, host, Effect::Read, walk);
+            target.bounds = names.map(<[String]>::to_vec);
+            target
+        })
+        .collect()
 }
 
 /// The bound a `-path` filter puts on what find removes below `root`, as an
@@ -346,10 +420,18 @@ fn listing_arguments(
             child_at,
         )
     });
+    let several = child_at.is_some_and(|index| {
+        ["-X", "--exec-batch"].contains(&args[index].as_str())
+            && !binding
+                .values
+                .iter()
+                .any(|bound| bound.name == "--batch-size" && bound.value.word(options).text == "1")
+    });
     Listing {
         paths,
         base,
         child_at: child_at.map(|index| index + 1),
+        several,
         hidden,
         expression: args.len(),
         bounds,
@@ -434,6 +516,7 @@ fn find_arguments(args: &[Word], cwd: &str) -> Listing {
         paths,
         base: cwd.to_owned(),
         child_at: None,
+        several: false,
         hidden: true,
         expression,
         bounds: find::bounds(args, expression),

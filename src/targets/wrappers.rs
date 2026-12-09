@@ -16,6 +16,7 @@ pub(super) fn child(command: &CommandRecord, argv: &[Word], cwd: &str) -> Comman
         shell: command.shell,
         flags: command.flags.clone(),
         items: command.items.clone(),
+        handoff: None,
         stdin: command.stdin.clone(),
     }
 }

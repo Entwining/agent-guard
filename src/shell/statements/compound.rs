@@ -176,6 +176,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 shell: true,
                 flags: Vec::new(),
                 items: None,
+                handoff: None,
                 stdin: Stdin::None,
                 pipeline: None,
                 nested,

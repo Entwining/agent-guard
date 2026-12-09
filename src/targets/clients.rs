@@ -141,11 +141,6 @@ fn spec(program: &str, words: &[Word]) -> Option<Spec> {
     Some(spec)
 }
 
-/// The role of operands that come from a process item list.
-pub(super) fn operand(program: &str, words: &[Word]) -> Option<Effect> {
-    spec(program, words).map(|spec| spec.operand)
-}
-
 struct Context<'a> {
     words: &'a [Word],
     cwd: &'a str,

@@ -269,7 +269,7 @@ use git::infer_git;
 pub use inference::infer;
 use inference::infer_at;
 use interpreters::{interpreter_code, perl_exec_argv, reads_program_from_stdin};
-use listing::{Printed, infer_listing, printed_walks};
+use listing::{infer_listing, printed_walks};
 use search::infer_search;
 pub(crate) use shells::{ShellSource, shell_invocation};
 use wrappers::{at, child, infer_forwarded};

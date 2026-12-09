@@ -163,8 +163,12 @@ fn visible_file_roots_list() {
     partition("files-visible");
 }
 #[test]
-fn hidden_file_roots_read() {
+fn hidden_file_roots_list() {
     partition("files-hidden");
+}
+#[test]
+fn later_search_modes_read_listed_roots() {
+    partition("files-mode");
 }
 
 #[test]

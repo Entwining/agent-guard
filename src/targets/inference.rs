@@ -1,5 +1,4 @@
 use super::*;
-use crate::record::Listed;
 
 /// The effects of `command` when the shell runs it in `cwd`.
 pub fn infer(command: &CommandRecord, cwd: &str, host: HostFacts<'_>) -> Effects {
@@ -24,6 +23,9 @@ pub(super) fn infer_at(
     }
     infer_redirects(command, cwd, host, &mut effects);
     infer_wrapper_files(command, cwd, host, &mut effects);
+    // The probe runs the whole command again, wrappers included, from the
+    // shell's directory.
+    let hidden_items_read = infer_items(command, cwd, host, depth);
     let cwd = &crate::record::entered(cwd, &command.argv, &command.wrapper_files, host.home);
     if command.function {
         if command.argv.iter().any(|word| word.field_count_unknown) {
@@ -60,7 +62,6 @@ pub(super) fn infer_at(
     let args = label_options(args);
     let args = args.as_ref();
     infer_inputs(program, command, cwd, host, &mut effects);
-    let hidden_items_read = infer_items(program, command, host, &mut effects);
     let consumer = effects.targets.len();
     secrets::infer(program, args, &mut effects);
     if let Some(operands) = programs::infer(program, args, command, cwd, host, &mut effects, depth)
@@ -70,20 +71,8 @@ pub(super) fn infer_at(
     if let Some(start) = effects.unproven {
         infer_unproven(&args[start..], cwd, host, &mut effects);
     }
-    if let Some((walks, files, bounded)) = hidden_items_read {
+    if let Some((walks, files)) = hidden_items_read {
         let walks = listing::handed(walks, &effects.targets[consumer..], files);
-        // The consumer reads its items only through these walks.
-        if bounded
-            && let Some(items) = effects.targets[..consumer]
-                .iter_mut()
-                .find(|target| target.via == Via::Items)
-        {
-            items.bounds = walks
-                .iter()
-                .map(|walk| walk.bounds.clone())
-                .collect::<Option<Vec<_>>>()
-                .map(|bounds| bounds.concat());
-        }
         effects.targets.extend(walks);
     }
     infer_completion(program, args, command, &mut effects);
@@ -233,64 +222,47 @@ fn infer_inputs(
     }
 }
 
-/// The walks through which an item consumer reads the hidden names its
-/// producers print, narrowed to the names their filters bound; whether those
-/// producers print only regular files; and whether every producer is bounded,
-/// so that the walks are all it reads. `None` when it reads no hidden name.
+/// The walks through which an item consumer reads the names its producers
+/// print, narrowed to the names their filters bound, and whether those
+/// producers print only regular files. `None` when it reads no walk's names.
 fn infer_items(
-    program: &str,
     command: &CommandRecord,
+    cwd: &str,
     host: HostFacts<'_>,
-    effects: &mut Effects,
-) -> Option<(Vec<Target>, bool, bool)> {
-    if let Some(items) = &command.items {
-        let effect = match program {
-            "echo" | "printf" | "print" | ":" | "true" | "false" | "export" | "set" | "unset"
-            | "typeset" | "declare" | "local" | "cd" => Effect::Name,
-            "rm" | "mv" | "ln" | "stat" | "test" | "[" | "chmod" | "chown" | "chgrp"
-            | "chflags" | "touch" | "rmdir" | "mkdir" | "wc" | "file" | "shasum" | "sha1sum"
-            | "sha256sum" | "md5" | "md5sum" | "cksum" | "realpath" | "readlink" | "basename"
-            | "dirname" => Effect::Meta,
-            "ls" | "tree" | "du" | "find" | "fd" => Effect::List,
-            "pushd" | "popd" => Effect::Enter,
-            // Only a modelled program's operands are files it reads, as for
-            // the operands written on its command line.
-            _ => clients::operand(program, &command.argv[command.program.unwrap_or(0) + 1..])
-                .unwrap_or(if modelled_program(program) {
-                    Effect::Read
-                } else {
-                    Effect::Name
-                }),
-        };
-        let printed: Vec<_> = match &items.listed {
-            Listed::Visible => Vec::new(),
-            Listed::Walks(runs) => runs.iter().map(|run| printed_walks(run, host)).collect(),
-        };
-        let hidden = printed
-            .iter()
-            .any(|printed| !matches!(printed, Printed::NoHidden));
-        let walk = if hidden { Walk::Hidden } else { Walk::Visible };
-        effects
-            .targets
-            .push(Target::new(items.root.clone(), effect, walk, Via::Items));
-        if effect != Effect::Read || !hidden {
-            return None;
-        }
-        let bounded = printed
-            .iter()
-            .all(|printed| matches!(printed, Printed::Bounded(..)));
-        let mut walks = Vec::new();
-        let mut files = true;
-        for printed in printed {
-            if let Printed::Bounded(narrowed, regular) = printed {
-                walks.extend(narrowed);
-                files &= regular;
-            }
-        }
-        Some((walks, files, bounded))
-    } else {
-        None
+    depth: usize,
+) -> Option<(Vec<Target>, bool)> {
+    let runs = command.items.as_ref()?;
+    // A command that fd, find or perl runs for xargs inherits the items but
+    // not the handoff: the probe of the command xargs runs places the names.
+    let handoff = command.handoff.as_ref()?;
+    let printed: Vec<_> = runs
+        .iter()
+        .filter_map(|run| printed_walks(run, host))
+        .collect();
+    if printed.is_empty() {
+        return None;
     }
+    // The command's own adapter decides what it does with a name placed
+    // where xargs puts each item.
+    let from = command.program.map_or(0, |index| index + 1);
+    let mut probe = command.clone();
+    probe.items = None;
+    if !listing::place_items(&mut probe.argv, from, handoff) {
+        return None;
+    }
+    let result = infer_at(&probe, cwd, host, depth + 1);
+    if !listing::reads_names(&probe.argv[from..], &result) {
+        return None;
+    }
+    let files = printed
+        .iter()
+        .filter(|printed| printed.bounded)
+        .all(|printed| printed.files);
+    let walks = printed
+        .into_iter()
+        .flat_map(|printed| printed.walks)
+        .collect();
+    Some((walks, files))
 }
 
 fn infer_operands(

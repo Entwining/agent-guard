@@ -28,28 +28,15 @@ pub(super) fn infer_search(
     } else {
         Walk::None
     };
-    // Grep and ripgrep read only files that match some positive filter, so
-    // the filters bound a walk when every one of them bounds the basename. A
-    // glob the shell fills in at run time selects unknown names, and grep
-    // matches a `..` glob against the operand's path.
-    let positive: Vec<_> = glob_words.iter().filter(|glob| !negated(glob)).collect();
-    let bounds = (walk != Walk::None
-        && !names
-        && positive
-            .iter()
-            .all(|glob| !glob.expands && !glob.runtime_unknown))
-    .then(|| crate::filesystem::filter_bounds(positive.iter().map(|glob| glob.text.as_str())))
-    .flatten();
+    let bounds = (walk != Walk::None && !names)
+        .then(|| glob_bounds(&glob_words))
+        .flatten();
     for root in operands {
         let mut target = Target::from_word(
             &root,
             cwd,
             host,
-            if names && !hidden_walk {
-                Effect::List
-            } else {
-                Effect::Read
-            },
+            if names { Effect::List } else { Effect::Read },
             walk,
         );
         target.search = implicit && !args.iter().any(|arg| arg == "--help" || arg == "-h");
@@ -82,6 +69,38 @@ pub(super) fn infer_search(
             }
         }
     }
+}
+
+/// The roots of a ripgrep file listing, whether it may list hidden names,
+/// and the names its globs bound; `None` when it searches rather than lists.
+pub(super) fn rg_listing(
+    args: &[Word],
+    cwd: &str,
+    host: HostFacts<'_>,
+) -> Option<(Vec<Word>, bool, Option<Vec<String>>)> {
+    let (mut roots, globs, hidden, names, _) =
+        search_arguments("rg", args, cwd, host, &mut Effects::default());
+    if !names {
+        return None;
+    }
+    if roots.is_empty() {
+        roots.push(Word::literal(cwd.to_owned()));
+    }
+    let (globs_enter_hidden, _) = glob_filters("rg", hidden, &globs);
+    Some((roots, hidden || globs_enter_hidden, glob_bounds(&globs)))
+}
+
+/// Grep and ripgrep read only files that match some positive filter, so the
+/// filters bound a walk when every one of them bounds the basename. A glob
+/// the shell fills in at run time selects unknown names, and grep matches a
+/// `..` glob against the operand's path.
+fn glob_bounds(globs: &[Word]) -> Option<Vec<String>> {
+    let positive: Vec<_> = globs.iter().filter(|glob| !negated(glob)).collect();
+    positive
+        .iter()
+        .all(|glob| !glob.expands && !glob.runtime_unknown)
+        .then(|| crate::filesystem::filter_bounds(positive.iter().map(|glob| glob.text.as_str())))
+        .flatten()
 }
 
 /// The globs that select files below a search root, with each file one glob
@@ -164,12 +183,10 @@ fn searches_input(command: &CommandRecord) -> bool {
 /// rather than its working directory; under `-I` or `-J` the items go only
 /// where the marker stands.
 fn xargs_appends(command: &CommandRecord) -> bool {
-    command.wrappers.iter().any(|wrapper| wrapper == "xargs")
-        && !command.argv[..command.program.unwrap_or(0)]
-            .iter()
-            .any(|word| {
-                word.starts_with("-I") || word.starts_with("-J") || word.starts_with("--replace")
-            })
+    matches!(
+        command.handoff,
+        Some(crate::record::Handoff::Appended { .. })
+    )
 }
 
 fn search_arguments(
@@ -200,7 +217,11 @@ fn search_arguments(
         }
         if options && effects.unproven.is_none() && arg.option_unknown() {
             effects.unproven = Some(position);
-            unproven_pattern = operands.is_empty() && !arg.starts_with('-');
+            // A file listing takes no pattern, and the word may spell a
+            // search mode that makes every operand, earlier ones too, a file
+            // the search reads.
+            unproven_pattern = !names && operands.is_empty() && !arg.starts_with('-');
+            names = false;
         }
         // From a word whose runtime text could spell an option that consumes
         // the next word or re-roles the operands, including the pattern
@@ -226,17 +247,17 @@ fn search_arguments(
                 visibility.recursive |= next.recursive;
             } else {
                 fixed |= key == "fixed-strings";
-                names |= key == "files";
+                names = key == "files" || names && !SEARCH_MODES.contains(&key);
                 visibility = next;
             }
-            if (if program=="rg" {"regexp file glob iglob type type-not encoding replace color colors sort sortr max-depth max-filesize pre pre-glob engine threads max-columns type-add type-clear path-separator context-separator field-context-separator field-match-separator after-context before-context context max-count ignore-file dfa-size-limit regex-size-limit hyperlink-format"} else {"regexp file include exclude exclude-dir exclude-from label context after-context before-context max-count binary-files devices directories"}).split_whitespace().any(|option|option==key)
+            if (if program=="rg" {"regexp file glob iglob type type-not encoding replace color colors sort sortr max-depth max-filesize pre pre-glob engine threads max-columns type-add type-clear path-separator context-separator field-context-separator field-match-separator after-context before-context context max-count ignore-file dfa-size-limit regex-size-limit hyperlink-format hostname-bin generate in in0 max-bytes glob-not"} else {"regexp file include exclude exclude-dir exclude-from label context after-context before-context max-count binary-files devices directories"}).split_whitespace().any(|option|option==key)
             {
                 value_option = Some((key.to_owned(), value));
             }
         } else if options && arg.starts_with('-') && arg.len() > 1 {
-            let (value, is_fixed, next) = short_flags(program, arg, visibility, effects);
+            let (value, literal, next) = short_flags(program, arg, visibility, &mut names, effects);
             value_option = value.map(|(offset, ch)| short_value(program, arg, offset, ch));
-            fixed |= is_fixed && !scan;
+            fixed |= literal && !scan;
             visibility = next;
         } else {
             operands.push(arg.clone());
@@ -287,6 +308,17 @@ fn search_arguments(
     } = visibility;
     (operands, globs, hidden, names, recursive)
 }
+
+/// The long options that select a ripgrep search output mode, as `-c` and
+/// `-l` do. The last output mode wins, so a search mode after `--files`
+/// searches the files that `--files` would list.
+const SEARCH_MODES: [&str; 5] = [
+    "files-with-matches",
+    "files-without-match",
+    "count",
+    "count-matches",
+    "json",
+];
 
 /// Whether the search enters hidden names and directories, as its options
 /// so far select.
@@ -361,12 +393,14 @@ fn short_flags(
     program: &str,
     arg: &Word,
     mut visibility: Visibility,
+    names: &mut bool,
     effects: &mut Effects,
 ) -> (Option<(usize, char)>, bool, Visibility) {
     let mut fixed = false;
     for (offset, ch) in arg.char_indices().skip(1) {
         if program == "rg" {
             fixed |= ch == 'F';
+            *names &= !matches!(ch, 'c' | 'l');
             if ch == 'u' {
                 visibility.unrestricted += 1;
                 visibility.hidden |= visibility.unrestricted >= 2 && !visibility.no_hidden;
@@ -382,7 +416,7 @@ fn short_flags(
             visibility.recursive |= program == "grep";
         }
         if (if program == "rg" {
-            "efgtTEABCmMjrd"
+            "efgGtTEABCmMjrd"
         } else {
             "efABCmdD"
         })

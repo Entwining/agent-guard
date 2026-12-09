@@ -109,6 +109,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     redirects: Vec::new(),
                     flags: Vec::new(),
                     items: None,
+                    handoff: None,
                     stdin: Stdin::None,
                     pipeline: None,
                     nested: context.1,

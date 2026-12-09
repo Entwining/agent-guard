@@ -1,4 +1,4 @@
-use crate::record::{Command, Items, Listed, WalkRun, Word};
+use crate::record::{Command, Handoff, WalkRun, Word};
 
 pub(super) struct InputSource {
     pub source: String,
@@ -143,33 +143,10 @@ pub(super) fn xargs_commands(command: &Command, items: &[String]) -> Vec<InputSo
     let Some(index) = command.program else {
         return Vec::new();
     };
-    let options = &command.argv[..index];
-    let mut marker = "";
-    for (i, word) in options.iter().enumerate() {
-        if word == "-I" || word == "--replace" {
-            marker = options.get(i + 1).map_or("", Word::as_str);
-        } else if let Some(value) = word
-            .strip_prefix("-I")
-            .or_else(|| word.strip_prefix("--replace="))
-        {
-            marker = value;
-        }
-    }
     let argv = &command.argv[index..];
-    let sources = if marker.is_empty() {
-        let mut words = vec![
-            argv.iter()
-                .map(|w| w.raw.as_str())
-                .collect::<Vec<_>>()
-                .join(" "),
-        ];
-        for item in items {
-            for value in fields(item) {
-                words.extend([quote(value), quote(&strip(value))]);
-            }
-        }
-        vec![words.join(" ")]
-    } else {
+    let sources = if let Some(Handoff::Replaced(marker) | Handoff::Inserted { marker, .. }) =
+        &command.handoff
+    {
         let mut sources = Vec::new();
         for item in items {
             for value in [item.clone(), strip(item)] {
@@ -188,6 +165,19 @@ pub(super) fn xargs_commands(command: &Command, items: &[String]) -> Vec<InputSo
             }
         }
         sources
+    } else {
+        let mut words = vec![
+            argv.iter()
+                .map(|w| w.raw.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+        ];
+        for item in items {
+            for value in fields(item) {
+                words.extend([quote(value), quote(&strip(value))]);
+            }
+        }
+        vec![words.join(" ")]
     };
     sources
         .into_iter()
@@ -250,13 +240,13 @@ pub(super) fn xargs_here_input(command: &Command, body: &str) -> Vec<InputSource
     )
 }
 
-/// Hands the names that find or fd prints to an xargs consumer, whose reads
-/// are then bounded by their name filters.
+/// Hands the names that find, fd or a ripgrep file listing prints to an
+/// xargs consumer, whose reads are then bounded by their name filters.
 pub(super) fn mark_walked_input(left: &[Command], right: &mut [Command]) {
     let walkers: Vec<_> = left
         .iter()
         .filter_map(|c| {
-            let program = name(c).filter(|name| matches!(*name, "find" | "fd"))?;
+            let program = name(c).filter(|name| matches!(*name, "find" | "fd" | "rg"))?;
             Some(WalkRun {
                 program: program.to_owned(),
                 cwd: c.cwd.clone(),
@@ -264,16 +254,12 @@ pub(super) fn mark_walked_input(left: &[Command], right: &mut [Command]) {
             })
         })
         .collect();
-    let Some(root) = walkers.first().map(|walker| walker.cwd.clone()) else {
+    if walkers.is_empty() {
         return;
-    };
-    let listed = Listed::Walks(walkers);
+    }
     for command in right {
         if command.wrappers.iter().any(|w| w == "xargs") {
-            command.items = Some(Items {
-                root: root.clone(),
-                listed: listed.clone(),
-            });
+            command.items = Some(walkers.clone());
         }
     }
 }

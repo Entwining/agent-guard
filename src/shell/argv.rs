@@ -1,5 +1,5 @@
-use crate::options::{Binding, Grammar};
-use crate::record::{Effect, HostFacts, OptionValue, Role, Word};
+use crate::options::{Binding, Bound, Grammar};
+use crate::record::{Effect, Handoff, HostFacts, OptionValue, Role, Word};
 
 mod grammars;
 mod launchers;
@@ -14,6 +14,7 @@ pub(super) struct Resolution {
     pub environment: Vec<EnvironmentChange>,
     pub wrapper_files: Vec<OptionValue>,
     pub unproven: Option<usize>,
+    pub handoff: Option<Handoff>,
 }
 
 impl Resolution {
@@ -78,6 +79,7 @@ pub(super) fn resolve(argv: &mut [Word], cwd: &str, host: HostFacts<'_>) -> Reso
         environment: Vec::new(),
         wrapper_files: Vec::new(),
         unproven: None,
+        handoff: None,
     };
     let mut index = 0;
     while let Some(word) = argv.get(index) {
@@ -355,7 +357,26 @@ fn resolve_environment(result: &mut Resolution, argv: &mut [Word], index: &mut u
 
 fn resolve_xargs(result: &mut Resolution, argv: &mut [Word], index: &mut usize) {
     mark(argv, index);
-    options(result, argv, index, &grammars::XARGS);
+    let binding = options(result, argv, index, &grammars::XARGS);
+    let value = |bound: &Bound| bound.value.word(argv).text;
+    let single = binding
+        .values
+        .iter()
+        .any(|bound| ["-n", "--max-args"].contains(&bound.name) && value(bound) == "1");
+    let marker = binding
+        .values
+        .iter()
+        .rfind(|bound| ["-I", "-J", "-i", "--replace"].contains(&bound.name));
+    result.handoff = Some(match marker {
+        Some(bound) if bound.name == "-J" => Handoff::Inserted {
+            marker: value(bound),
+            single,
+        },
+        Some(bound) => Handoff::Replaced(value(bound)),
+        // `-i` and `--replace` without a value replace `{}`.
+        None if binding.has("-i") || binding.has("--replace") => Handoff::Replaced("{}".into()),
+        None => Handoff::Appended { single },
+    });
 }
 
 fn resolve_nice(result: &mut Resolution, argv: &mut [Word], index: &mut usize) {
