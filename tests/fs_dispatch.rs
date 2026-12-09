@@ -186,6 +186,11 @@ fn recursive_search_on_named_public_files_does_not_traverse_hidden_files() {
 }
 
 #[test]
+fn recursive_search_of_a_credential_file_is_refused_as_a_file_read() {
+    partition("recursive-search-reason");
+}
+
+#[test]
 fn ssh_scope_reasons_describe_the_named_directory() {
     partition("ssh-scope");
 }

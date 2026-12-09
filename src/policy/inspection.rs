@@ -478,7 +478,12 @@ fn target_rule(
         DenialRule::SshWrite
     } else if target.effect == Effect::Read && resolver.reads_store(target, home) {
         DenialRule::Store
-    } else if target.walk == Walk::Hidden && target.effect == Effect::Read {
+    } else if target.walk == Walk::Hidden
+        && target.effect == Effect::Read
+        // A recursive search of a credential file reads only that file, as
+        // `grep -r x .npmrc` does, so it needs the file's alternatives.
+        && (target.glob || !filesystem::names_secret_file(&target.path))
+    {
         DenialRule::HiddenSearch
     } else if target.effect == Effect::Read && resolver.credential(target, home)?.is_some() {
         if target.sends {

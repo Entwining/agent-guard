@@ -378,6 +378,21 @@ pub(super) const SENSITIVE: &[&str] = &[
 /// file names above still identify credentials in any `.cargo`.
 pub(super) const CARGO_STORE: &str = ".cargo";
 
+/// Whether a literal path's catalog name makes it a credential or
+/// environment file, as `.npmrc` or `.aws/credentials` does, rather than a
+/// credential directory such as `private-keys-v1.d` or a path inside one,
+/// whose name may be a subdirectory's.
+pub(crate) fn names_secret_file(path: &str) -> bool {
+    let secret = |path| lexical_state::LiteralState::path(path, &[]).secret();
+    matches!(
+        secret(path),
+        Some(Protection::Credential | Protection::Environment)
+    ) && !sensitive_root(path)
+        && path
+            .rsplit_once('/')
+            .is_none_or(|(parent, _)| secret(parent).is_none())
+}
+
 /// A credential directory by name, wherever it is.
 pub(super) fn sensitive_root(path: &str) -> bool {
     let path = super::fold(path);
