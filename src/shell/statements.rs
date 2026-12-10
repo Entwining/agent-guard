@@ -3,7 +3,7 @@ use super::{Expanded, Frontend, Observation, Operator, RawWord, Statement, WordS
 use crate::record::stream::{Builder as FlowBuilder, Flow, Guard, Origins, Output, compatible};
 use crate::{
     CheckError, CoverageGap,
-    limits::MAX_NESTING,
+    limits::{MAX_NESTING, MAX_REPEATED_EXPANSIONS, MAX_SPELLINGS_PAST_BUDGET},
     record::{Command, Role, Stdin},
 };
 use std::{
@@ -319,6 +319,10 @@ pub(super) struct Evaluator<'a, 'b> {
     functions: Rc<BTreeMap<String, Function>>,
     running: BTreeSet<String>,
     inspected: usize,
+    /// Loop passes in progress that repeat a body already checked once.
+    pub(super) repeating: usize,
+    /// Words the repeats of the outermost loop in progress have expanded.
+    pub(super) repeated_expansions: usize,
     function_runs: usize,
     unresolved_calls: Vec<(usize, bool, Option<usize>)>,
     function_namespaces: Vec<Rc<BTreeMap<String, Function>>>,
@@ -326,6 +330,18 @@ pub(super) struct Evaluator<'a, 'b> {
     pub(super) deadline: Option<std::time::Instant>,
     pub(super) parse_cache: BTreeMap<String, std::rc::Rc<super::SourceSyntax>>,
     pub(super) flow: FlowBuilder,
+}
+
+impl Evaluator<'_, '_> {
+    /// The spellings a word keeps of `usual`: a repeat that has spent the
+    /// loop's budget is finished with each further word cut to its first few.
+    pub(super) fn spellings(&self, usual: usize) -> usize {
+        if self.repeating > 0 && self.repeated_expansions >= MAX_REPEATED_EXPANSIONS {
+            usual.min(MAX_SPELLINGS_PAST_BUDGET)
+        } else {
+            usual
+        }
+    }
 }
 
 pub(super) fn identifier(name: &str) -> bool {

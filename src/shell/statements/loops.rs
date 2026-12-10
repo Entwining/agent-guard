@@ -205,7 +205,6 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         header_state: LoopHeader,
         context: (usize, usize, bool),
     ) -> Result<Output, CheckError> {
-        let (depth, source_id, nested) = context;
         let (variable, empty) = specification;
         let mut outputs = Vec::new();
         let mut stopped = Vec::new();
@@ -230,13 +229,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             );
         }
         Rc::make_mut(&mut inner.loops).push(Rc::default());
-        self.loop_iteration(
-            body,
-            &mut inner,
-            &mut outputs,
-            &mut stopped,
-            (depth, source_id, nested),
-        )?;
+        self.loop_iteration(body, &mut inner, &mut outputs, &mut stopped, context)?;
         let carried_glob_cwd =
             iterations.is_none() && inner.relative_glob_moves > before.relative_glob_moves;
         if carried_glob_cwd {
@@ -250,6 +243,9 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         let mut completed = 1;
         let mut cwd_widened = false;
         let array_fixed = iterations.is_none() && inner.fixed_repeated_array(&branches[0]);
+        if self.repeating == 0 {
+            self.repeated_expansions = 0;
+        }
         while !carried_glob_cwd && !array_fixed && iterations.is_none_or(|n| completed < n) {
             if inner.directory.relative_growth > branches[0].directory.relative_growth
                 && (inner.directory.current != branches[0].directory.current
@@ -266,13 +262,9 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 }
             }
             let prior = inner.clone();
-            self.loop_iteration(
-                body,
-                &mut inner,
-                &mut outputs,
-                &mut stopped,
-                (depth, source_id, nested),
-            )?;
+            self.repeating += 1;
+            self.loop_iteration(body, &mut inner, &mut outputs, &mut stopped, context)?;
+            self.repeating -= 1;
             if iterations.is_none() {
                 widen_runtime_repetition(&prior, &mut inner);
             }
@@ -281,7 +273,10 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             if inner.same_values_and_input(&prior) {
                 break;
             }
-            if self.inspected >= 512 || completed >= 512 || self.output.script.commands.len() > 512
+            if self.inspected >= 512
+                || completed >= 512
+                || self.output.script.commands.len() > 512
+                || self.repeated_expansions >= MAX_REPEATED_EXPANSIONS
             {
                 self.output.gap(CoverageGap::InspectionBudget);
                 break;

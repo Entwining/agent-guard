@@ -32,6 +32,8 @@ pub mod inherited_presence_reaches_defaults_and_children;
 pub mod literal_for_lists_execute_each_value_exactly;
 #[path = "shell_state/loop_cwd_widening_preserves_protected_candidates.rs"]
 pub mod loop_cwd_widening_preserves_protected_candidates;
+#[path = "shell_state/loop_repeats_stop_at_the_expansion_budget.rs"]
+pub mod loop_repeats_stop_at_the_expansion_budget;
 #[path = "shell_state/matrix_candidates_keep_all_shell_read_operands.rs"]
 pub mod matrix_candidates_keep_all_shell_read_operands;
 #[path = "shell_state/nested_functions_follow_dynamic_local_scope.rs"]

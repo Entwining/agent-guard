@@ -1,0 +1,49 @@
+{
+  "rows": [
+    {
+      "id": "later-loop-has-its-own-budget",
+      "partition": "budget",
+      "expected": "D",
+      "wire_reason": "environment",
+      "input": {
+        "command": "s=public; while true; do echo \"$s\" \"$s\" \"$s\" \"$s\"; s=\"$s/public\"; done; next=public; mid=public; while true; do cat \"$next\"; next=\"$mid\"; mid=.env; done"
+      }
+    },
+    {
+      "id": "pass-that-spends-the-budget-keeps-old-and-new-values",
+      "partition": "budget",
+      "expected": "D",
+      "wire_reason": "environment",
+      "input": {
+        "command": "seen=\"\"; p=public.txt; while test -f flag; do for n in a b c d e f g h; do if test -f x; then seen=\"$seen,$n\"; fi; done; cat \"$p\"; test -f y && p=.env; done"
+      }
+    },
+    {
+      "id": "pass-that-spends-the-budget-keeps-its-assignments",
+      "partition": "budget",
+      "expected": "D",
+      "wire_reason": "environment",
+      "input": {
+        "command": "seen=\"\"; a=public.txt; b=public.txt; while test -f flag; do b=\"$a\"; a=.env; for n in a b c d e f g h; do if test -f x; then seen=\"$seen,$n\"; fi; done; done; cat \"$b\""
+      }
+    },
+    {
+      "id": "protected-read-after-a-stopped-loop",
+      "partition": "budget",
+      "expected": "D",
+      "wire_reason": "environment",
+      "input": {
+        "command": "seen=\"\"; while sleep 20; do for n in build-a build-b test-a test-b lint-a lint-b docs-a docs-b; do if test -f \"logs/$n.done\"; then seen=\"$seen $n\"; fi; done; seen=\"$seen other\"; done; cat .env"
+      }
+    },
+    {
+      "id": "word-after-a-stopped-loop-keeps-every-spelling",
+      "partition": "budget",
+      "expected": "D",
+      "wire_reason": "environment",
+      "input": {
+        "command": "seen=\"\"; while sleep 20; do for n in build-a build-b test-a test-b lint-a lint-b docs-a docs-b; do if test -f \"logs/$n.done\"; then seen=\"$seen $n\"; fi; done; seen=\"$seen other\"; done; p=.env; if test -f a; then p=public1; fi; if test -f b; then p=public2; fi; if test -f c; then p=public3; fi; if test -f d; then p=public4; fi; if test -f e; then p=public5; fi; if test -f f; then p=public6; fi; if test -f g; then p=public7; fi; if test -f h; then p=public8; fi; if test -f i; then p=public9; fi; cat \"$p\""
+      }
+    }
+  ]
+}

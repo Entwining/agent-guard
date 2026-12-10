@@ -153,3 +153,56 @@ fn loop_directory_work_grows_polynomially() {
     println!("cwd candidates {small} -> {large}");
     assert!(small > 0 && large <= small * 4);
 }
+#[test]
+fn loop_repeats_stop_at_the_expansion_budget() {
+    // Each conditional append doubles the spellings of the list, so a repeat
+    // of the polling loop expands far more words than its first pass.
+    for polling in [
+        "seen=\"\"; while true; do for n in ITEMS; do if test -f \"logs/$n.done\"; then seen=\"$seen $n\"; fi; done; seen=\"$seen other\"; sleep 20; done",
+        "set --; while true; do for n in ITEMS; do if test -f \"logs/$n.done\"; then set -- \"$@\" \"$n\"; fi; done; set -- \"$@\" other; echo \"$@\"; sleep 20; done",
+        "seen=\"\"; while true; do for n in ITEMS; do if test -f \"logs/$n.done\"; then seen=\"$seen,$n\"; fi; done; done",
+    ] {
+        let widths = [4, 8, 16];
+        let counts = widths.map(|width| {
+            let items = (0..width)
+                .map(|n| format!("public{n}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let source = polling.replace("ITEMS", &items);
+            let observation =
+                crate::shell::observe(&source, "/synthetic/home", "/synthetic/project", true)
+                    .unwrap();
+            assert!(
+                observation
+                    .gaps
+                    .contains(&crate::CoverageGap::InspectionBudget),
+                "width={width}: {polling}"
+            );
+            observation.repeated_expansions
+        });
+        let budget = crate::limits::MAX_REPEATED_EXPANSIONS;
+        assert!(counts[2] >= budget, "{counts:?}: {polling}");
+        // The word that crosses the budget keeps up to 512 spellings, and
+        // each further word of that pass, fewer than ten per name, keeps the
+        // cut; the loop then stops.
+        let cut = crate::limits::MAX_SPELLINGS_PAST_BUDGET;
+        for (width, count) in widths.into_iter().zip(counts) {
+            assert!(
+                count < budget + 512 + cut * 10 * (width + 1),
+                "width={width}: {counts:?}: {polling}"
+            );
+        }
+    }
+}
+
+#[test]
+fn first_passes_leave_the_repeat_budget_unspent() {
+    let items = (0..400)
+        .map(|n| format!("public{n}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let source = format!("for n in {items}; do echo \"$n\" \"$n\"; done");
+    let observation =
+        crate::shell::observe(&source, "/synthetic/home", "/synthetic/project", true).unwrap();
+    assert_eq!(observation.repeated_expansions, 0);
+}

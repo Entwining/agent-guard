@@ -152,6 +152,8 @@ pub struct Observation {
     #[cfg(test)]
     pub(crate) word_candidates_max: usize,
     #[cfg(test)]
+    pub(crate) repeated_expansions: usize,
+    #[cfg(test)]
     pub(crate) expansion_size: usize,
 }
 

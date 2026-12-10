@@ -8,6 +8,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             functions: Rc::default(),
             running: BTreeSet::new(),
             inspected: 0,
+            repeating: 0,
+            repeated_expansions: 0,
             function_runs: 0,
             unresolved_calls: Vec::new(),
             function_namespaces: Vec::new(),
@@ -24,6 +26,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         #[cfg(test)]
         {
             self.output.flow_nodes = self.flow.nodes;
+            self.output.repeated_expansions = self.repeated_expansions;
             self.output.flow_pairs = self.flow.pairs;
             self.output.flow_visits = self.flow.visits;
             self.output.flow_guard_pairs = self.flow.guard_pairs;

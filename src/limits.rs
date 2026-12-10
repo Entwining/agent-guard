@@ -8,6 +8,17 @@
 /// those shapes on that host, not a latency guarantee.
 pub const MAX_INPUT_BYTES: usize = 262_144;
 pub const MAX_NESTING: usize = 64;
+/// Word expansions the repeats of one outermost loop may spend, together with
+/// the loops nested in it. First passes are not counted, so every statement is
+/// still checked once. At this bound 3 of 9,943 logged loop calls reached it,
+/// none with a changed verdict; on release builds, polling loops that append
+/// to a list took under 20 ms less at 512 and about 0.1 s more at 2,048.
+pub const MAX_REPEATED_EXPANSIONS: usize = 1024;
+/// Spellings each further word keeps in the loop pass that spends
+/// `MAX_REPEATED_EXPANSIONS`; a value a loop carries into the next pass needs
+/// at least two, its old and its new one. Those polling loops took the same
+/// time with 2 as with 8.
+pub const MAX_SPELLINGS_PAST_BUDGET: usize = 8;
 /// Fields in one word expansion, above the 16,000 literal operands a command
 /// is checked with, so forwarding such a list through `"$@"` keeps its verdict.
 pub const MAX_EXPANSION_FIELDS: usize = 16_384;

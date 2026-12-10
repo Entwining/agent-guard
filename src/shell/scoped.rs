@@ -58,9 +58,14 @@ pub(super) fn expand_positional_argv(
     evaluator: &mut statements::Evaluator<'_, '_>,
 ) -> Option<Vec<Expanded>> {
     let list = words::positional_list(&raw.raw)?;
-    let sequences = scope.positional_sequences()?;
+    let mut sequences = scope.positional_sequences()?;
     if sequences.len() > 1 {
         evaluator.output.gap(CoverageGap::UnresolvedTarget);
+    }
+    let kept = evaluator.spellings(sequences.len());
+    if kept < sequences.len() {
+        evaluator.output.gap(CoverageGap::InspectionBudget);
+        sequences.truncate(kept);
     }
     let mut results = Vec::new();
     for mut arguments in sequences {
@@ -187,6 +192,9 @@ pub(super) fn expand_scoped(
     // Drop the candidate-building frame before recursively observing source;
     // its temporaries otherwise accumulate across the supported nesting depth.
     let (mut words, nested) = expand_candidates(raw, scope, evaluator, depth)?;
+    if evaluator.repeating > 0 {
+        evaluator.repeated_expansions += words.len();
+    }
     let fields = words.iter().map(|word| word.split.len()).sum::<usize>();
     // Only repetition makes a value longer than the accepted input. A word may
     // still repeat a short value into a longer path.

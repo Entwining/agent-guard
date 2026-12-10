@@ -59,7 +59,7 @@ pub(super) fn expand_candidates(
                         loop {
                             let runtime_variables = runtime_variables(&seed, scope, &context);
                             crate::check_deadline(evaluator.deadline)?;
-                            if result.len() == 512 {
+                            if result.len() >= evaluator.spellings(512) {
                                 evaluator.output.gap(CoverageGap::InspectionBudget);
                                 break 'expansions;
                             }
