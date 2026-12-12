@@ -60,6 +60,7 @@ pub(super) fn infer(
             return Some(readers::files(program, args, command, cwd, host, effects));
         }
         "ls" => readers::listing(args, cwd, host, effects),
+        "rg" | "fd" | "ag" | "tree" if command.exact_argv() && prints_only(program, args) => {}
         "rg" | "grep" | "ag" | "ack" => {
             infer_search(program, args, command, cwd, host, effects);
             if command.unresolved() {
@@ -107,6 +108,19 @@ pub(super) fn infer(
         }
     }
     None
+}
+
+/// Whether a lone help or version option makes the program print and exit
+/// without searching the working directory. ack also reads options from
+/// `ACK_OPTIONS` and `.ackrc`, and `tree -h` prints sizes.
+fn prints_only(program: &str, args: &[Word]) -> bool {
+    matches!(
+        args,
+        [word] if matches!(
+            (program, word.exact()),
+            (_, Some("--help" | "--version")) | ("rg" | "fd", Some("-h" | "-V"))
+        )
+    )
 }
 
 /// The names the shell lists to expand each glob operand, whatever the
