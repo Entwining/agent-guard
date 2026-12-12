@@ -24,3 +24,8 @@ fn shell_glob_expansion_lists_protected_names_for_any_program() {
 fn only_modelled_programs_without_a_named_target_enter_the_protected_cwd() {
     crate::program_contract::partition("protected-cwd", ROWS);
 }
+
+#[test]
+fn maskey_env_commands_proceed_on_env_files() {
+    crate::program_contract::partition("maskey-env", ROWS);
+}
