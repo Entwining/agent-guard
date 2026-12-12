@@ -4,7 +4,15 @@ use crate::record::Effect::{Name, Read, Write};
 
 mod pathspec;
 
-pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: &mut Effects) {
+/// `output_operands` says whether what git prints can become another
+/// command's operands, through a command substitution, `xargs` or `read`.
+pub(super) fn infer_git(
+    args: &[Word],
+    cwd: &str,
+    host: HostFacts<'_>,
+    output_operands: bool,
+    effects: &mut Effects,
+) {
     let first = effects.targets.len();
     let (index, base) = global_options(args, cwd, host, effects);
     // A subcommand that only names refs or settings, or reads history from
@@ -17,7 +25,7 @@ pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: 
             target.walk = Walk::None;
         }
     }
-    infer_subcommand(args, index, &base, cwd, host, effects);
+    infer_subcommand(args, index, &base, cwd, host, output_operands, effects);
 }
 
 fn names_only(sub: &str) -> bool {
@@ -32,6 +40,7 @@ fn infer_subcommand(
     base: &str,
     cwd: &str,
     host: HostFacts<'_>,
+    output_operands: bool,
     effects: &mut Effects,
 ) {
     let Some(sub) = args.get(index) else {
@@ -73,6 +82,9 @@ fn infer_subcommand(
         }
     };
     let binding = crate::options::bind(&args[index..], subcommand_options(sub.as_str()));
+    // The names `--name-only` prints stay reads when they can become another
+    // command's operands.
+    let history = sub == "log" && !output_operands && prints_history(&args[index..], &binding);
     for bound in &binding.values {
         let value = bound.value.word(&args[index..]);
         match bound.value.effect {
@@ -118,7 +130,7 @@ fn infer_subcommand(
         bundle_output |= output;
         let (effect, walk) = if output {
             (Effect::Write, Walk::None)
-        } else if metadata {
+        } else if metadata || history {
             // A directory pathspec selects every file below it.
             (Effect::Meta, Walk::Visible)
         } else if names {
@@ -133,6 +145,35 @@ fn infer_subcommand(
             None => add(arg, arg, effect, walk, effects),
         }
     }
+}
+
+/// The `git log` options that print commit metadata and the names of the
+/// files a commit changes, but nothing derived from what the files contain:
+/// `--stat` counts changed lines and `--name-status` prints rename
+/// similarity.
+const HISTORY: &str = "--format --pretty --oneline --date --abbrev-commit --no-abbrev-commit --decorate --no-decorate --graph --all --reverse --follow --name-only --first-parent --no-merges --merges --date-order --topo-order --color --no-color -n --max-count --skip --since --after --until --before --author --committer --grep --diff-filter";
+
+/// Whether every option of a `git log` is one that prints no file contents,
+/// so that its pathspecs only select which commits it lists. An option word
+/// the shell may split could also spell `-p`.
+fn prints_history(words: &[Word], binding: &crate::options::Binding) -> bool {
+    let listed = |name: &str| HISTORY.split_whitespace().any(|listed| listed == name);
+    binding.values.iter().all(|bound| listed(bound.name))
+        && words.iter().enumerate().all(|(at, word)| {
+            let value = binding.values.iter().find(|bound| bound.value.index == at);
+            binding.operands.contains(&at)
+                || value.is_some_and(|bound| bound.value.prefix == 0)
+                || word.exact().is_some_and(|text| {
+                    let name = text.split_once('=').map_or(text, |(name, _)| name);
+                    value.is_some()
+                        || name == "--"
+                        || listed(name)
+                        // `-<number>` limits how many commits are listed.
+                        || name.strip_prefix('-').is_some_and(|count| {
+                            !count.is_empty() && count.bytes().all(|byte| byte.is_ascii_digit())
+                        })
+                })
+        })
 }
 
 /// `-L` names its file after a line range or `:funcname`, and the range, a

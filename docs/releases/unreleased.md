@@ -1,0 +1,3 @@
+# Unreleased
+
+`git log` with a pathspec that names a credential or environment file, such as `git log --oneline -- .env` or `git log --format='%h %ad %s' -- .npmrc`, is now permitted when every option only prints commit metadata or changed file names, as `--oneline`, `--format`, `--date`, `--name-only`, `--follow`, `-n` and `--since` do. Earlier releases refused it as a read of the file. With any other option, such as `-p`, `-U`, `--cc`, `-S`, `-G`, the line counts of `--stat` or the rename similarity of `--name-status`, for `git show` and `git diff`, and when the names it prints can become another command's operands, as in `git log --name-only -- .env | xargs cat`, the pathspec is still checked as the file it names.

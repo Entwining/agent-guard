@@ -1,0 +1,22 @@
+{"rows":[
+{"id":"format-and-date","partition":"history","input":{"command":"git log --format='%h %ad %s' --date=short -- .env"},"expected":"N"},
+{"id":"oneline","partition":"history","input":{"command":"git log --oneline -- .env"},"expected":"N"},
+{"id":"count-and-names","partition":"history","input":{"command":"git log -5 --name-only -- .env"},"expected":"N"},
+{"id":"line-counts","partition":"history","input":{"command":"git log -5 --stat -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"short-line-counts","partition":"history","input":{"command":"git log --shortstat -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"numeric-line-counts","partition":"history","input":{"command":"git log --numstat -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"rename-similarity","partition":"history","input":{"command":"git log -n 3 --follow --name-status -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"history-piped-to-a-stdin-reader","partition":"history","input":{"command":"git log --date=short --format='%h %ad %s' -- .env | cat"},"expected":"N"},
+{"id":"names-to-xargs-reader","partition":"history","input":{"command":"git log -1 --format= --name-only -- .env | xargs cat"},"expected":"D","wire_text":"credential_file"},
+{"id":"names-to-read-loop","partition":"history","input":{"command":"git log -1 --format= --name-only -- .env | while read -r f; do cat \"$f\"; done"},"expected":"D","wire_text":"credential_file"},
+{"id":"names-in-substitution","partition":"history","input":{"command":"cat $(git log -1 --format= --name-only -- .env)"},"expected":"D","wire_text":"credential_file"},
+{"id":"glued-count","partition":"history","input":{"command":"git log -n5 --oneline -- .env"},"expected":"N"},
+{"id":"patch","partition":"history","input":{"command":"git log --oneline -p -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"context-lines","partition":"history","input":{"command":"git log --format=%h -U3 -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"pickaxe","partition":"history","input":{"command":"git log --oneline -S token -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"glued-pickaxe","partition":"history","input":{"command":"git log --oneline -Stoken -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"splittable-format","partition":"history","input":{"command":"git log --format=$F -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"quoted-count","partition":"history","input":{"command":"git log -n \"$N\" --oneline -- .env"},"expected":"N"},
+{"id":"unresolved-option","partition":"history","input":{"command":"git log \"$opt\" -- .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"show-stat","partition":"history","input":{"command":"git show --stat -- .env"},"expected":"D","wire_text":"credential_file"}
+]}
