@@ -144,13 +144,20 @@ pub(super) fn options(
         }
     };
     let binding = crate::options::bind(args, grammar);
+    // macOS sed takes the word after a separate `-i` as its backup suffix,
+    // and agents pass an empty one; only that spelling is modelled.
+    let suffix = (program == "sed" && binding.has("-i"))
+        .then(|| binding.operands.first().copied())
+        .flatten()
+        .filter(|&index| index > 0 && args[index - 1].exact() == Some("-i"))
+        .filter(|&index| args[index].exact() == Some(""));
     // Without a script option, sed's first operand is its script.
     let script = (program == "sed"
         && !binding
             .values
             .iter()
             .any(|bound| ["-e", "--expression", "-f", "--file"].contains(&bound.name)))
-    .then(|| binding.operands.first().copied())
+    .then(|| binding.operands.get(usize::from(suffix.is_some())).copied())
     .flatten();
     // An in-place edit, with BSD sed's `-I` as with `-i`, rewrites each file
     // it reads.
