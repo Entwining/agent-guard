@@ -185,15 +185,17 @@ const DOTENV: Launcher = Launcher {
 };
 
 // Maskey's `mk run`: releases before 0.0.3 select entries with `-n` and
-// `-e`, later ones with selector operands. Its help forms run no command.
+// `-e`, later ones with selector operands, and `--store` names the store they
+// come from. pflag booleans take a value only as `--flag=VALUE`. Its help
+// forms run no command.
 const MK: Launcher = Launcher {
     command: &["mk", "run"],
     grammar: Grammar {
         syntax: Syntax::Clap,
         short: "",
-        flags: "--json",
-        values: &[("-n --namespace -e --entry", Name)],
-        attached: &[],
+        flags: "",
+        values: &[("-n --namespace -e --entry --store", Name)],
+        attached: &[("--json", Name)],
         stops: false,
         complete: true,
     },

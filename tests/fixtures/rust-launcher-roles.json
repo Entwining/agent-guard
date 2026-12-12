@@ -22,6 +22,8 @@
 {"id":"mk-inner-read","partition":"inner","input":{"command":"mk run example -- cat .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"mk-entry-option-inner-read","partition":"inner","input":{"command":"mk run -n example -- cat .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"mk-inner-dump","partition":"inner","input":{"command":"mk run example/API_KEY -- printenv"},"expected":"D","wire_text":"variable_dump"},
+{"id":"mk-store-option-inner-read","partition":"inner","input":{"command":"mk run --store work example -- cat .env"},"expected":"D","wire_reason":"environment-file"},
+{"id":"mk-glued-store-json-inner-read","partition":"inner","input":{"command":"mk run --store=work --json=true example -- cat .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"rex-run-inner-shell","partition":"inner","input":{"command":"rex run -s S --keep-open -- sh -c 'cat .env'"},"expected":"D","wire_reason":"environment-file"},
 {"id":"rex-split-inner-dump","partition":"inner","input":{"command":"rex --autostart=false split -s S --focus=false -- printenv"},"expected":"D","wire_text":"variable_dump"},
 {"id":"rex-run-inner-read","partition":"inner","input":{"command":"rex run -- cat client.key"},"expected":"D","wire_text":"[policy:agent-guard/credential_file]"},
