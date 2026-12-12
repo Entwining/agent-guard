@@ -70,6 +70,8 @@ pub mod program_contract;
 pub mod quoted_pattern_regions_keep_local_expansion;
 #[path = "targets/shell.rs"]
 pub mod shell;
+#[path = "targets/shell_history_is_denied_only_to_readers_that_name_it.rs"]
+pub mod shell_history_is_denied_only_to_readers_that_name_it;
 pub(crate) mod support;
 #[path = "targets/tar_short_values_keep_their_read_or_write_roles.rs"]
 pub mod tar_short_values_keep_their_read_or_write_roles;
