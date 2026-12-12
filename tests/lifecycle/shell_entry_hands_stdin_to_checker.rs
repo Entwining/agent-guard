@@ -96,7 +96,7 @@ fn shell_entry_hands_stdin_to_checker_byte_exactly() {
         } else {
             assert!(
                 String::from_utf8_lossy(&output.stderr)
-                    .contains("update the guard for this runtime's hook event")
+                    .contains("needs an update for this runtime's hook event")
             );
         }
     }
@@ -115,7 +115,7 @@ fn shell_entry_keeps_outcomes_hook_cwd_and_version() {
             (br#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#.as_slice(), 0, "", ""),
             (br#"{"tool_name":"Bash","tool_input":{"command":"ls Library/Containers/synthetic"}}"#.as_slice(), 2, "[policy:agent-guard/app_data] ", "protected macOS app-data"),
             (br#"{"tool_name":"Bash","tool_input":{"command":"printenv"}}"#.as_slice(), 2, "[policy:agent-guard/variable_dump] ", "dumps environment"),
-            (b"{", 2, "[error:agent-guard/malformed_input] ", "update the guard for this runtime's hook event"),
+            (b"{", 2, "[error:agent-guard/malformed_input] ", "needs an update for this runtime's hook event"),
         ] {
             for trailing_newline in [false, true] {
                 let mut bytes = event.to_vec();
@@ -177,7 +177,7 @@ fn shell_entry_only_accepts_completed_runner_statuses() {
                 );
                 assert!(String::from_utf8_lossy(&output.stderr).contains("guard failed"));
                 assert!(!String::from_utf8_lossy(&output.stderr).contains("fixture reason"));
-                for field in ["reason", "alternative", "owner_step"] {
+                for field in ["reason", "alternative", "report_step"] {
                     assert!(
                         String::from_utf8_lossy(&output.stderr)
                             .contains(advice["shell_fault"][field].as_str().unwrap())

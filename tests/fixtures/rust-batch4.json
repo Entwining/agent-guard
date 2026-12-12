@@ -1078,7 +1078,7 @@
         }
       },
       "effect": "Keychain",
-      "reason_contains": "macOS Keychain"
+      "reason_contains": "look up a password with `security find-generic-password` or `find-internet-password` without `-w` or `-g`"
     },
     {
       "id": "credentials[230]",
@@ -1295,7 +1295,7 @@
         }
       },
       "effect": "Keychain",
-      "reason_contains": "macOS Keychain"
+      "reason_contains": "a certificate with `security find-certificate`, or an identity with `security find-identity`"
     },
     {
       "id": "readers[74]",
@@ -1740,6 +1740,27 @@
       "id": "security-control",
       "partition": "secret",
       "source": "security list-keychains",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "security-item-lookup-without-password",
+      "partition": "secret",
+      "source": "security find-generic-password -s example",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "security-certificate-lookup",
+      "partition": "secret",
+      "source": "security find-certificate -c example",
+      "expected": "UC"
+    },
+    {
+      "cwd": "$H/project",
+      "id": "security-identity-lookup",
+      "partition": "secret",
+      "source": "security find-identity -v -p codesigning",
       "expected": "UC"
     },
     {

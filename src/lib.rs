@@ -302,10 +302,10 @@ impl CheckError {
             CheckErrorKind::InvalidEncoding
             | CheckErrorKind::MalformedInput
             | CheckErrorKind::InputFailure => {
-                "The agent guard could not complete this check, so the call is blocked. Ask the checker owner to run `agent-guard --version` and update the guard for this runtime's hook event, then recheck the call."
+                "The agent guard could not complete this check, so the call is blocked. Run `agent-guard --version`, then one call that reads a single public file. If that call is blocked too, or this call is blocked again when rechecked, report this message to the user, with the version if `agent-guard --version` ran, because the guard needs an update for this runtime's hook event."
             }
             _ => {
-                "The agent guard could not complete this check, so the call is blocked. Ask the checker owner to run `agent-guard --version` and check a single public file, repair the reported fault, then recheck the call before running it."
+                "The agent guard could not complete this check, so the call is blocked. Run `agent-guard --version`, then one call that reads a single public file; if that call is blocked too, report this message to the user, with the version if `agent-guard --version` ran. Otherwise split the blocked call into smaller calls naming explicit public targets, then recheck each call; if a call naming a single target is still blocked, report that target and this message to the user and continue with work that does not need it."
             }
         }
     }

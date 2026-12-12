@@ -266,7 +266,9 @@ fn changed_reason_matches(
             }
             Some("ProbeFault") => {
                 wire.stderr.contains("could not complete this check")
-                    && wire.stderr.contains("repair")
+                    && wire
+                        .stderr
+                        .contains("report that target and this message to the user")
                     && wire.stderr.contains("recheck")
             }
             _ => false,
