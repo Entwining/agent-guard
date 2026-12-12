@@ -66,6 +66,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             let (left, right) =
                 self.output.script.commands[pipe.start..].split_at_mut(middle - pipe.start);
             shell::pipeline::mark_walked_input(left, right);
+            shell::pipeline::mark_output_operands(left, right);
             let sources = shell::pipeline::xargs_replacements(left, right);
             for input in sources {
                 self.source(

@@ -1,0 +1,3 @@
+# Unreleased
+
+`git ls-tree` and `git cat-file -s`, `-t` and `-e` no longer count as reading the files they name, so `git ls-tree -l origin/main .npmrc` and `git cat-file -s origin/main:.env` are permitted. They print only names, modes, object ids, sizes or types, or exit with whether the object exists. `git cat-file -p`, `git cat-file blob` and any other form still count as reading the file. `git ls-tree` still counts as reading the files it names when the names it prints can become another command's operands, as in `git ls-tree --name-only HEAD -- .env | xargs cat`, a `while read` loop or `cat $(git ls-tree --name-only HEAD -- .env)`.

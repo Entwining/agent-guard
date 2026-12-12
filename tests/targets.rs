@@ -30,6 +30,8 @@ pub mod find_leading_options_preserve_roots;
 pub mod git_config_values_keep_fallback_read_role;
 #[path = "targets/git_environment_reaches_wrappers_and_child_shells.rs"]
 pub mod git_environment_reaches_wrappers_and_child_shells;
+#[path = "targets/git_object_metadata_names_no_contents.rs"]
+pub mod git_object_metadata_names_no_contents;
 #[path = "targets/git_owns_quoted_pathspec_globs.rs"]
 pub mod git_owns_quoted_pathspec_globs;
 #[path = "targets/git_pathspec_magic_names_its_path.rs"]
