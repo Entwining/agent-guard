@@ -94,7 +94,7 @@ pub fn partition_with(
                     row["id"]
                 );
             }
-            if let Some(text) = row["wire_text"].as_str() {
+            for text in wire_texts(&row["wire_text"]) {
                 assert!(
                     wire.stderr.contains(&fixture.expand(text)),
                     "{consumer}: {}: {}",
@@ -106,5 +106,13 @@ pub fn partition_with(
                 assertion(row, evaluation);
             }
         }
+    }
+}
+
+/// A row's `wire_text`: one expected stderr substring or a list of them.
+fn wire_texts(value: &Value) -> Vec<&str> {
+    match value {
+        Value::Array(texts) => texts.iter().filter_map(Value::as_str).collect(),
+        _ => value.as_str().into_iter().collect(),
     }
 }
