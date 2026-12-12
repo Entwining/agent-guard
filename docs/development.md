@@ -32,6 +32,31 @@ The [installed verifier](../cmd/agent-guard-verify/main.rs) runs the protocol ca
 
 The [synthetic runtime and lifecycle harnesses](../tests/harness/README.md) cover hook loading and child process cleanup, which the verifier does not. Check registration and runtime acceptance separately before replacing an installation.
 
+## Measuring denials
+
+The [denial measurement](../examples/denials/main.rs) estimates how many real denials were false positives and what each cost the agent. It reads the local `sessidx` session index, whose text is already redacted, and never opens a session log or a denied target:
+
+```sh
+cargo run --locked --release --example denials -- export --since 2026-11-13 --until 2026-12-13 --out "$out/denials.jsonl"
+cargo run --locked --release --example denials -- report --ledger ~/.local/state/agent-guard/denial-labels.json --worksheet "$out/worksheet.md" < "$out/denials.jsonl"
+```
+
+Standard output carries only counts, shares, rule identifiers and outcome counts. The export and the worksheet quote session commands, paths and ledger reasons, so both commands create them readable only by their owner and refuse to replace an existing file; keep `$out` outside the repository.
+
+The export holds each denial with its call, its session and the events that followed in that session. It marks a denial excluded when its session ran in this repository, a checkout or worktree whose directory is named `agent-guard` or starts with `agent-guard-`, or in a temporary directory, where guard probes run; the report counts both. It takes each denial from the transcript event that first recorded it, so history copied into another transcript does not count again, and counts checker errors, coverage refusals and hook failures, which carry no reason, apart from policy denials.
+
+The report re-evaluates each denied call with this checkout's parser and rules and reduces it to a skeleton: programs, flags, pipe consumers and the protection classes of their targets, with literals dropped. A call whose shape cannot be located keys on the denial itself. After each denial it classifies what the agent did next from the exported events: followed the denial's advice, wrote or ran a new script, retried, dropped the target, reworked the call, or ended the turn. The calls the current rules still block are those the re-evaluation denies or refuses, whatever their labels say.
+
+The ledger is a JSON object keyed by skeleton, kept outside the repository because its reasons describe private sessions:
+
+```json
+{"credential_file | shell grep -c <credential> | trigger=credential": {"label": "false_positive", "kind": "deliberate", "reason": "grep -c prints a count.", "by": "model:claude-opus-5-5 2026-12-13"}}
+```
+
+A label is `true_block` when the call would have shown the agent protected content, `false_positive` when it would not, and `unclear` when the exported evidence cannot tell. A false positive's `kind` is `retired` when the current rules no longer deny it, `defect` when the guard misjudges against its own contract, `limit` for a known limit in the setup guide, and `deliberate` when the contract denies the call by design. `by` names who labeled it. The report scores labeled skeletons and counts labels to recheck: `retired` ones the current rules still block, and others they now allow. The worksheet lists the false-positive skeletons with their reasons and the unlabeled ones with samples and a stub to fill in. Before trusting a label on a skeleton with several denials, check its samples agree; a skeleton that mixes outcomes is labeled `unclear`.
+
+The measurement has limits. Redacted paths can hide a protected target, so the current build may allow a call it would otherwise deny. Each call is evaluated in its session's starting directory, and re-evaluation leaves out the consumer's credential directory declaration. A Codex code-mode script that builds commands from variables yields only its literal commands. Denials recorded before the guard named a trigger key only on their command.
+
 ## Release
 
 This project remains in `0.x` until the maintainer explicitly prepares `1.0.0`. Until then every release raises the patch version, including one that widens or narrows the scope of what the guard blocks or allows. The [release workflow](../.agents/skills/release/SKILL.md) owns authorization, version selection, preparation folding and tag safety.
