@@ -43,8 +43,20 @@ pub(super) fn infer_listing(
         find_outputs(args, expression, cwd, host, effects);
     }
     let deleted = bounds.as_ref().and_then(|bounds| bounds.deleted.as_ref());
+    // The names a find prints are what it examined, so a bounded find whose
+    // output only the agent sees examines its paths, or lists them, as `ls`
+    // does.
+    let reach = bounds
+        .as_ref()
+        .and_then(|bounds| bounds.reach)
+        .filter(|_| command.shown);
+    let (effect, walk) = match reach {
+        Some(0) => (Effect::Meta, Walk::None),
+        Some(1) => (Effect::List, Walk::None),
+        _ => (Effect::List, Walk::Visible),
+    };
     for path in &paths {
-        let mut target = Target::from_word(path, cwd, host, Effect::List, Walk::Visible);
+        let mut target = Target::from_word(path, cwd, host, effect, walk);
         if let Some(deleted) = deleted {
             target.removes = true;
             target.bounds = deleted.names.as_ref().map(|names| {
@@ -485,11 +497,13 @@ fn fd_bounds(
             execs: BTreeMap::from([(index, handed)]),
             printed: find::Handed::default(),
             deleted: None,
+            reach: None,
         },
         None => find::Bounds {
             execs: BTreeMap::new(),
             printed: handed,
             deleted: None,
+            reach: None,
         },
     }
 }

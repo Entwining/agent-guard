@@ -2,6 +2,9 @@ use super::*;
 
 impl<'a, 'b> Evaluator<'a, 'b> {
     pub(super) fn merge_bindings(&mut self, scope: &mut Scope, branches: &[Scope]) {
+        for branch in branches {
+            scope.join_output_sinks(&branch.output_fds);
+        }
         if scope.join(branches) {
             self.output.gap(CoverageGap::InspectionBudget);
         }

@@ -2,6 +2,7 @@ use super::*;
 mod builtins;
 mod executables;
 mod readers;
+pub(crate) use readers::{Intake, intake};
 
 pub(super) fn infer(
     program: &str,
@@ -71,7 +72,7 @@ pub(super) fn infer(
         "tar" => return unknown_conventions(Walk::Visible, infer_tar(args, cwd, host, effects)),
         "jq" | "yq" => return unknown_conventions(Walk::None, readers::filter(program, args)),
         "rm" | "mv" | "ln" => resource_changes::infer(program, args, cwd, host, effects),
-        "git" => infer_git(args, cwd, host, effects),
+        "git" => infer_git(args, cwd, host, command, effects),
         "ctags" => {
             effects.gaps.push(CoverageGap::UnknownProgram {
                 program: program.to_owned(),

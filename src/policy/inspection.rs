@@ -266,6 +266,9 @@ impl Inspection<'_> {
             cwd,
             self.context.zsh_executor,
             self.deadline,
+            // Only the call's own output reaches the tool result; code a
+            // program runs prints wherever that program sends it.
+            depth == 0,
         )?;
         #[cfg(test)]
         {

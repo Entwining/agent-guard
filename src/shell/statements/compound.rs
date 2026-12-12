@@ -161,31 +161,36 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         let prior_stdin = scope.stdin_id;
         let prior_outputs = scope.output_fds.clone();
         let targets = self.expanded_redirects(redirects, scope, depth)?;
-        self.redirect_fds(scope, &targets);
-        self.emit(
-            Command {
-                function: false,
-                argv: Vec::new(),
-                redirects: targets,
-                cwd: scope.directory.current.render(),
-                shell_cwd: scope.directory.current.render(),
-                program: None,
-                wrappers: Vec::new(),
-                wrapper_files: Vec::new(),
-                unproven: None,
-                shell: true,
-                flags: Vec::new(),
-                items: None,
-                handoff: None,
-                stdin: Stdin::None,
-                pipeline: None,
-                nested,
-            },
-            scope,
-        );
+        let redirected = self.redirect_fds(scope, &targets);
+        let targets = destination::recorded(&targets);
+        if !targets.is_empty() {
+            self.emit(
+                Command {
+                    function: false,
+                    argv: Vec::new(),
+                    redirects: targets,
+                    cwd: scope.directory.current.render(),
+                    shell_cwd: scope.directory.current.render(),
+                    program: None,
+                    wrappers: Vec::new(),
+                    wrapper_files: Vec::new(),
+                    unproven: None,
+                    shell: true,
+                    flags: Vec::new(),
+                    items: None,
+                    handoff: None,
+                    stdin: Stdin::None,
+                    pipeline: None,
+                    nested,
+                    shown: false,
+                    respelled: false,
+                },
+                scope,
+            );
+        }
         let output = self.run(body, scope, depth + 1, source_id, nested)?;
         scope.restore_inputs(prior_stdin, prior, prior_inputs);
-        scope.output_fds = prior_outputs;
+        scope.restore_output(prior_outputs, &redirected, None);
 
         Ok(output)
     }

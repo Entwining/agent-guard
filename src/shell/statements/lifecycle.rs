@@ -17,6 +17,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             deadline: None,
             parse_cache: BTreeMap::new(),
             flow: FlowBuilder::default(),
+            outputs: Vec::new(),
+            readers: BTreeMap::new(),
         }
     }
     pub fn finish(&mut self) {
@@ -50,6 +52,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 }
             }
         }
+        self.resolve_shown();
     }
     pub fn run(
         &mut self,

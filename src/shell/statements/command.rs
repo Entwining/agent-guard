@@ -117,7 +117,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         let input_fds = scope.input_fds.clone();
         let stdin_id = scope.stdin_id;
         let output_fds = scope.output_fds.clone();
-        self.redirect_fds(scope, targets);
+        let redirected = self.redirect_fds(scope, targets);
         let shell_cwd = scope.directory.current.render();
         let mut resolved = shell::argv::resolve(&mut argv, &shell_cwd, self.frontend.host);
         let program = resolved.program;
@@ -142,7 +142,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         let command = Command {
             function: function && !unresolved,
             argv,
-            redirects: targets.to_vec(),
+            redirects: destination::recorded(targets),
             cwd: resolved.cwd,
             shell_cwd,
             program,
@@ -153,13 +153,11 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             flags: Vec::new(),
             items: None,
             handoff: resolved.handoff,
-            stdin: match (stream, scope.piped) {
-                (true, _) => Stdin::Stream,
-                (false, true) => Stdin::Inherited,
-                (false, false) => Stdin::None,
-            },
+            stdin: stdin(stream, scope.piped),
             pipeline,
             nested,
+            shown: false,
+            respelled: false,
         };
         let emitted = self.output.script.commands.len();
         let command = self.emit(command, scope);
@@ -204,7 +202,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             (return_start, emitted, emitted_end),
             executed_output,
         );
-        scope.output_fds = output_fds;
+        scope.restore_output(output_fds, &redirected, Some(&command));
         if targets
             .iter()
             .any(|target| target.direction != crate::record::Direction::Out)
@@ -245,5 +243,13 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 .collect::<Vec<_>>();
             self.flow.outputs(&outputs, true)
         }
+    }
+}
+
+fn stdin(stream: bool, piped: bool) -> Stdin {
+    match (stream, piped) {
+        (true, _) => Stdin::Stream,
+        (false, true) => Stdin::Inherited,
+        (false, false) => Stdin::None,
     }
 }

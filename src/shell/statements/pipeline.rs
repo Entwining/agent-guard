@@ -62,6 +62,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             rhs.pipeline_input = Some(input.clone());
             Rc::make_mut(&mut rhs.input_cursors).insert(pipe.channel, input);
             let right_output = self.statement(stage, &mut rhs, depth, source_id, nested)?;
+            self.readers
+                .insert(pipe.channel, middle..self.output.script.commands.len());
             let output = self.flow.outputs(&[left_output, right_output], false);
             let (left, right) =
                 self.output.script.commands[pipe.start..].split_at_mut(middle - pipe.start);

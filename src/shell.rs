@@ -39,6 +39,10 @@ enum RawExpansion {
     Code(String),
     Variable(String),
 }
+/// The target of a redirection that sends output into a process
+/// substitution or a coprocess; no word a shell expands contains a NUL.
+const PROCESS_OUTPUT: &str = "\0process output";
+
 #[derive(Debug, Clone)]
 struct RawRedirect {
     fd: i32,
@@ -234,6 +238,7 @@ pub fn observe_with_user(
         cwd,
         zsh,
         None,
+        true,
     )
 }
 
@@ -243,9 +248,13 @@ pub(crate) fn observe_with_deadline(
     cwd: &str,
     zsh: bool,
     deadline: Option<std::time::Instant>,
+    shown: bool,
 ) -> Result<Observation, CheckError> {
     let mut observation = Observation::default();
     let mut scope = statements::Scope::for_host(host, cwd);
+    if shown {
+        scope.show_output();
+    }
     let mut evaluator = statements::Evaluator::new(Frontend { zsh, host }, &mut observation);
     evaluator.deadline = deadline;
     evaluator.source(source, &mut scope, 0)?;

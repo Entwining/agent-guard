@@ -51,7 +51,10 @@ impl Scope {
             zsh: false,
             pipeline_input: None,
             captured: false,
-            output_fds: Rc::new(BTreeMap::from([(1, None), (2, None)])),
+            output_fds: Rc::new(BTreeMap::from([
+                (1, OutputFd::UNPROVEN),
+                (2, OutputFd::UNPROVEN),
+            ])),
             input_fds: Rc::default(),
             stdin_id: usize::MAX,
             input_cursors: Rc::default(),
@@ -59,6 +62,7 @@ impl Scope {
             flow_end: false,
             relative_glob_moves: 0,
             inherited_unset: false,
+            respelled: false,
         }
     }
     pub fn isolated(&self) -> Self {

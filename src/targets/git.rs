@@ -4,9 +4,22 @@ use crate::record::Effect::{Name, Read, Write};
 
 mod pathspec;
 
-pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: &mut Effects) {
+pub(super) fn infer_git(
+    args: &[Word],
+    cwd: &str,
+    host: HostFacts<'_>,
+    command: &CommandRecord,
+    effects: &mut Effects,
+) {
     let first = effects.targets.len();
     let (index, base) = global_options(args, cwd, host, effects);
+    // A configuration value set in the call can change what a subcommand
+    // prints, as `log.follow` does.
+    let shown = command.shown
+        && !args
+            .iter()
+            .take(index)
+            .any(|arg| arg == "-c" || arg.starts_with("--config-env"));
     // A subcommand that only names refs or settings, or reads history from
     // the object store, does not walk the directories its global options
     // select.
@@ -17,7 +30,15 @@ pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: 
             target.walk = Walk::None;
         }
     }
-    infer_subcommand(args, index, &base, cwd, host, effects);
+    infer_subcommand(
+        args,
+        index,
+        &base,
+        cwd,
+        host,
+        (shown, command.exact_argv()),
+        effects,
+    );
 }
 
 fn names_only(sub: &str) -> bool {
@@ -32,6 +53,7 @@ fn infer_subcommand(
     base: &str,
     cwd: &str,
     host: HostFacts<'_>,
+    (shown, exact): (bool, bool),
     effects: &mut Effects,
 ) {
     let Some(sub) = args.get(index) else {
@@ -45,7 +67,14 @@ fn infer_subcommand(
     effects.stored_secret |=
         sub == "credential" && args.get(index).is_some_and(|arg| arg == "fill");
     let names = names_only(sub.as_str());
-    let metadata="add rm mv restore checkout reset stash check-ignore check-attr update-index ls-files status clean commit".split_whitespace().any(|name|name==sub.as_str());
+    let metadata="add rm mv restore checkout reset stash check-ignore check-attr update-index ls-files status clean commit".split_whitespace().any(|name|name==sub.as_str())
+        // A tree listing prints the names it selects.
+        || sub == "ls-tree" && shown
+        // `cat-file -s`, `-t` and `-e` print an object's size or type, or
+        // only exit with whether it exists.
+        || sub == "cat-file"
+            && exact
+            && matches!(&args[index..], [mode, _] if matches!(mode.exact(), Some("-s" | "-t" | "-e")));
     let pathspec = !names && sub != "grep";
     let add = |path: &str, word: &Word, effect: Effect, walk: Walk, effects: &mut Effects| {
         let glob = pathspec && path.contains(['*', '?', '[']);
@@ -73,6 +102,9 @@ fn infer_subcommand(
         }
     };
     let binding = crate::options::bind(&args[index..], subcommand_options(sub.as_str()));
+    // A history whose pathspecs only select the commits it lists prints
+    // what it examined.
+    let history = sub == "log" && shown && prints_history(&args[index..], &binding);
     for bound in &binding.values {
         let value = bound.value.word(&args[index..]);
         match bound.value.effect {
@@ -118,7 +150,7 @@ fn infer_subcommand(
         bundle_output |= output;
         let (effect, walk) = if output {
             (Effect::Write, Walk::None)
-        } else if metadata {
+        } else if metadata || history {
             // A directory pathspec selects every file below it.
             (Effect::Meta, Walk::Visible)
         } else if names {
@@ -133,6 +165,40 @@ fn infer_subcommand(
             None => add(arg, arg, effect, walk, effects),
         }
     }
+}
+
+/// The `git log` options that print commit metadata and nothing derived from
+/// what the files a commit changes contain, or which files they are:
+/// `--stat` counts changed lines, and `--follow`, `--name-only` and
+/// `--diff-filter` print or select by the files themselves.
+const HISTORY: &str = "--format --pretty --oneline --date --abbrev-commit --no-abbrev-commit --decorate --no-decorate --graph --all --reverse --first-parent --no-merges --merges --date-order --topo-order --color --no-color -n --max-count --skip --since --after --until --before --author --committer --grep";
+
+/// Whether every word of a `git log` is a revision, a pathspec or one of the history
+/// options, each spelled whole: a grouped word such as `-pn5` could add an
+/// option that prints file contents.
+fn prints_history(words: &[Word], binding: &crate::options::Binding) -> bool {
+    let listed = |name: &str| HISTORY.split_whitespace().any(|listed| listed == name);
+    let count = |digits: &str| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    words.iter().enumerate().all(|(at, word)| {
+        binding.operands.contains(&at)
+            || binding
+                .values
+                .iter()
+                .any(|bound| bound.value.index == at && bound.value.prefix == 0)
+            || word.exact().is_some_and(|text| {
+                text == "--"
+                        || listed(text)
+                        || text
+                            .split_once('=')
+                            .is_some_and(|(name, _)| name.starts_with("--") && listed(name))
+                        // `-<number>` and `-n<number>` limit how many commits
+                        // it lists.
+                        || text
+                            .strip_prefix("-n")
+                            .or_else(|| text.strip_prefix('-'))
+                            .is_some_and(count)
+            })
+    })
 }
 
 /// `-L` names its file after a line range or `:funcname`, and the range, a
