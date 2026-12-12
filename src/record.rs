@@ -386,6 +386,9 @@ pub struct Command {
     pub stdin: Stdin,
     pub pipeline: Option<PipelineStage>,
     pub nested: bool,
+    /// Whether a later stage of its pipeline that `xargs` or `read` runs can
+    /// turn what the command prints into another command's operands.
+    pub output_operands: bool,
 }
 impl Command {
     pub fn unresolved(&self) -> bool {

@@ -4,7 +4,15 @@ use crate::record::Effect::{Name, Read, Write};
 
 mod pathspec;
 
-pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: &mut Effects) {
+/// `output_operands` says whether what git prints can become another
+/// command's operands, through a command substitution, `xargs` or `read`.
+pub(super) fn infer_git(
+    args: &[Word],
+    cwd: &str,
+    host: HostFacts<'_>,
+    output_operands: bool,
+    effects: &mut Effects,
+) {
     let first = effects.targets.len();
     let (index, base) = global_options(args, cwd, host, effects);
     // A subcommand that only names refs or settings, or reads history from
@@ -17,7 +25,7 @@ pub(super) fn infer_git(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: 
             target.walk = Walk::None;
         }
     }
-    infer_subcommand(args, index, &base, cwd, host, effects);
+    infer_subcommand(args, index, &base, cwd, host, output_operands, effects);
 }
 
 fn names_only(sub: &str) -> bool {
@@ -32,6 +40,7 @@ fn infer_subcommand(
     base: &str,
     cwd: &str,
     host: HostFacts<'_>,
+    output_operands: bool,
     effects: &mut Effects,
 ) {
     let Some(sub) = args.get(index) else {
@@ -45,7 +54,14 @@ fn infer_subcommand(
     effects.stored_secret |=
         sub == "credential" && args.get(index).is_some_and(|arg| arg == "fill");
     let names = names_only(sub.as_str());
-    let metadata="add rm mv restore checkout reset stash check-ignore check-attr update-index ls-files status clean commit".split_whitespace().any(|name|name==sub.as_str());
+    let metadata="add rm mv restore checkout reset stash check-ignore check-attr update-index ls-files status clean commit".split_whitespace().any(|name|name==sub.as_str())
+        // A tree listing prints the names it selects, which stay reads when
+        // they can become another command's operands.
+        || sub == "ls-tree" && !output_operands
+        // `cat-file -s`, `-t` and `-e` print an object's size or type, or
+        // only exit with whether it exists.
+        || sub == "cat-file"
+            && matches!(&args[index..], [mode, _] if matches!(mode.exact(), Some("-s" | "-t" | "-e")));
     let pathspec = !names && sub != "grep";
     let add = |path: &str, word: &Word, effect: Effect, walk: Walk, effects: &mut Effects| {
         let glob = pathspec && path.contains(['*', '?', '[']);

@@ -1,0 +1,14 @@
+{"rows":[
+{"id":"ls-tree-long","partition":"object-metadata","input":{"command":"git ls-tree -l origin/main .env"},"expected":"N"},
+{"id":"ls-tree-recursive-pathspec","partition":"object-metadata","input":{"command":"git ls-tree -r HEAD -- .env"},"expected":"N"},
+{"id":"ls-tree-piped-to-a-stdin-reader","partition":"object-metadata","input":{"command":"git ls-tree --name-only HEAD -- .env | cat"},"expected":"N"},
+{"id":"ls-tree-names-to-xargs-reader","partition":"object-metadata","input":{"command":"git ls-tree --name-only HEAD -- .env | xargs cat"},"expected":"D","wire_text":"credential_file"},
+{"id":"ls-tree-names-to-read-loop","partition":"object-metadata","input":{"command":"git ls-tree --name-only HEAD -- .env | while read -r f; do cat \"$f\"; done"},"expected":"D","wire_text":"credential_file"},
+{"id":"ls-tree-names-in-substitution","partition":"object-metadata","input":{"command":"cat $(git ls-tree --name-only HEAD -- .env)"},"expected":"D","wire_text":"credential_file"},
+{"id":"cat-file-size","partition":"object-metadata","input":{"command":"git cat-file -s origin/main:.env"},"expected":"N"},
+{"id":"cat-file-exists","partition":"object-metadata","input":{"command":"git cat-file -e HEAD:.env"},"expected":"N"},
+{"id":"cat-file-pretty","partition":"object-metadata","input":{"command":"git cat-file -p HEAD:.env"},"expected":"D","wire_text":"credential_file"},
+{"id":"cat-file-type-argument","partition":"object-metadata","input":{"command":"git cat-file blob HEAD:.env"},"expected":"D","wire_text":"credential_file"},
+{"id":"cat-file-size-and-pretty","partition":"object-metadata","input":{"command":"git cat-file -s -p HEAD:.env"},"expected":"D","wire_text":"credential_file"},
+{"id":"cat-file-unresolved-mode","partition":"object-metadata","input":{"command":"git cat-file \"$m\" HEAD:.env"},"expected":"D","wire_text":"credential_file"}
+]}

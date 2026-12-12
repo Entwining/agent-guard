@@ -113,6 +113,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     stdin: Stdin::None,
                     pipeline: None,
                     nested: context.1,
+                    output_operands: false,
                 },
                 &scope.directory.current.render(),
                 self.frontend.host,
