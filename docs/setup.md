@@ -149,7 +149,7 @@ The guard runs as a pre-tool hook. A blocked call never starts. The agent receiv
 
 ```text
 $ rg -n TODO ~
-[policy:agent-guard/broad_scan] DENIED: A scan rooted at the home directory or ~/Library reaches every app-data entry. Scope the scan to a project path.
+[policy:agent-guard/broad_scan] DENIED: A scan rooted at the home directory or ~/Library reaches every app-data entry. Scope the scan to a project path. To find where a program, package or file is, use `command -v <name>`, `brew --prefix <formula>`, `npm root -g` or `mdfind -name <name>`, or scan one directory below the home directory, such as `~/Code` or `~/.config`.
 
 $ cat .env
 [policy:agent-guard/credential_file] DENIED: This reads a credential or environment file. If a client the guard models only needs to use the file, pass it through that program's own option, such as `--env-file`, `--kubeconfig`, or `ssh -i`; the guard does not control what the client does with the contents. Otherwise read a non-sensitive config file, or read one non-secret setting through the client that owns the file, such as `npm config get registry`. To check which keys an environment file sets, where a URL in it points, or what changed in it, to change one of its fields, or to settle a Git conflict in it, use `mk env` (see `mk env --help`), which prints no values. Run a program that loads the file itself as `mk run --mask-env <file> -- <command>`. If none of these yields what is needed, ask the user to inspect the file and share only the fact needed.
