@@ -24,6 +24,8 @@ pub mod du_option_files_are_read;
 pub mod fd_option_values_are_not_search_roots;
 #[path = "targets/filters_are_data_and_later_operands_remain_readable.rs"]
 pub mod filters_are_data_and_later_operands_remain_readable;
+#[path = "targets/find_depth_bounds_the_walk.rs"]
+pub mod find_depth_bounds_the_walk;
 #[path = "targets/find_leading_options_preserve_roots.rs"]
 pub mod find_leading_options_preserve_roots;
 #[path = "targets/git_config_values_keep_fallback_read_role.rs"]

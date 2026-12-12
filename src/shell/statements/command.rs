@@ -160,6 +160,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             },
             pipeline,
             nested,
+            output_operands: false,
         };
         let emitted = self.output.script.commands.len();
         let command = self.emit(command, scope);

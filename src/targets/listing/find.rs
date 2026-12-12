@@ -42,6 +42,25 @@ pub(super) fn filter_names(filter: &Word) -> Bound {
     Some(names)
 }
 
+/// The deepest level a find expression lets the walk descend to, when it
+/// fixes every word, sets `-maxdepth` and runs no command, which would
+/// receive the names it finds.
+pub(super) fn max_depth(expression: &[Word]) -> Option<u32> {
+    let mut depth = None;
+    let mut words = expression.iter();
+    while let Some(word) = words.next() {
+        match word.exact()? {
+            "-exec" | "-execdir" | "-ok" | "-okdir" => return None,
+            "-maxdepth" => {
+                let levels = words.next()?.exact()?.parse::<u32>().ok()?;
+                depth = Some(depth.map_or(levels, |depth: u32| depth.max(levels)));
+            }
+            _ => {}
+        }
+    }
+    depth
+}
+
 /// Bounds for the expression starting at `start`, or `None` when it is empty
 /// or uses a primary or syntax this model does not know.
 pub(super) fn bounds(args: &[Word], start: usize) -> Option<Bounds> {

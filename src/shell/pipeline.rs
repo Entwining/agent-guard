@@ -240,6 +240,19 @@ pub(super) fn xargs_here_input(command: &Command, body: &str) -> Vec<InputSource
     )
 }
 
+/// Marks the earlier stages' commands when a later stage that `xargs` or
+/// `read` runs can turn the lines they print into operands.
+pub(super) fn mark_output_operands(left: &mut [Command], right: &[Command]) {
+    if right.iter().any(|c| {
+        c.wrappers.iter().any(|w| w == "xargs")
+            || matches!(name(c), Some("read" | "mapfile" | "readarray"))
+    }) {
+        for command in left {
+            command.output_operands = true;
+        }
+    }
+}
+
 /// Hands the names that find, fd or a ripgrep file listing prints to an
 /// xargs consumer, whose reads are then bounded by their name filters.
 pub(super) fn mark_walked_input(left: &[Command], right: &mut [Command]) {
