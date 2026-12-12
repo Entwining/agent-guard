@@ -1,0 +1,21 @@
+{"rows":[
+{"id":"root-itself","partition":"depth","input":{"command":"find / -maxdepth 0"},"expected":"N"},
+{"id":"home-one-level","partition":"depth","input":{"command":"find $H -maxdepth 1 -name x"},"expected":"N"},
+{"id":"library-one-level","partition":"depth","input":{"command":"find $H/Library -maxdepth 1"},"expected":"N"},
+{"id":"container-itself","partition":"depth","input":{"command":"find $C -maxdepth 0"},"expected":"N"},
+{"id":"home-two-levels","partition":"depth","input":{"command":"find $H -maxdepth 2 -name x"},"expected":"D","wire_text":"broad_scan"},
+{"id":"deepest-depth-wins","partition":"depth","input":{"command":"find $H -maxdepth 1 -maxdepth 3"},"expected":"D","wire_text":"broad_scan"},
+{"id":"depth-inside-exec","partition":"depth","input":{"command":"find $H -name x -exec echo -maxdepth 0 +"},"expected":"D","wire_text":"broad_scan"},
+{"id":"unresolved-depth","partition":"depth","input":{"command":"find $H -maxdepth $N"},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-exec","partition":"depth","input":{"command":"find $H -maxdepth 1 -exec cat {} +"},"expected":"D"},
+{"id":"one-level-delete","partition":"depth","input":{"command":"find $H -maxdepth 1 -delete"},"expected":"D"},
+{"id":"plus-argument-before-depth","partition":"depth","input":{"command":"find $C -exec echo + -maxdepth 0 {} ';'"},"expected":"D","wire_text":"app_data"},
+{"id":"container-itself-to-exec-listing","partition":"depth","input":{"command":"find $C -maxdepth 0 -exec ls {} ';'"},"expected":"D","wire_text":"app_data"},
+{"id":"container-itself-to-xargs-listing","partition":"depth","input":{"command":"find $C -maxdepth 0 -print | xargs ls"},"expected":"D","wire_text":"app_data"},
+{"id":"one-level-name-to-wrapped-reader","partition":"depth","input":{"command":"find $H -maxdepth 1 -name .npmrc -exec env LC_ALL=C grep . {} +"},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-name-in-substitution","partition":"depth","input":{"command":"cat \"$(find $H -maxdepth 1 -name .npmrc)\""},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-name-to-read-loop","partition":"depth","input":{"command":"find $H -maxdepth 1 -name .npmrc -print | while read -r file; do cat \"$file\"; done"},"expected":"D","wire_text":"broad_scan"},
+{"id":"root-itself-piped-to-a-stdin-reader","partition":"depth","input":{"command":"find / -maxdepth 0 | head -1"},"expected":"N"},
+{"id":"containers-one-level","partition":"depth","input":{"command":"find $H/Library/Containers -maxdepth 1"},"expected":"D","wire_text":"app_data"},
+{"id":"container-one-level","partition":"depth","input":{"command":"find $C -maxdepth 1"},"expected":"D","wire_text":"app_data"}
+]}

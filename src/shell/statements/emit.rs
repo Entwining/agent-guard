@@ -28,6 +28,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     stdin: Stdin::None,
                     pipeline: None,
                     nested,
+                    output_operands: false,
                 },
                 scope,
             );

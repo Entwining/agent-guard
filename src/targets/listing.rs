@@ -19,6 +19,9 @@ struct Listing {
     expression: usize,
     /// The names its filters let through to each command and to its output.
     bounds: Option<find::Bounds>,
+    /// How many levels below each path a find descends at most, when its
+    /// expression fixes that with `-maxdepth`.
+    levels: Option<u32>,
 }
 
 pub(super) fn infer_listing(
@@ -38,13 +41,24 @@ pub(super) fn infer_listing(
         hidden,
         expression,
         bounds,
+        levels,
     } = listing_arguments(program, args, cwd, host, effects);
     if program == "find" {
         find_outputs(args, expression, cwd, host, effects);
     }
     let deleted = bounds.as_ref().and_then(|bounds| bounds.deleted.as_ref());
+    // A find that descends no level examines only its paths, and one that
+    // descends one level lists them, as `ls` does, unless the names it finds
+    // can become another command's operands, which then lists, walks or reads
+    // them.
+    let shallow = deleted.is_none() && !command.nested && !command.output_operands;
+    let (effect, walk) = match levels.filter(|_| shallow) {
+        Some(0) => (Effect::Meta, Walk::None),
+        Some(1) => (Effect::List, Walk::None),
+        _ => (Effect::List, Walk::Visible),
+    };
     for path in &paths {
-        let mut target = Target::from_word(path, cwd, host, Effect::List, Walk::Visible);
+        let mut target = Target::from_word(path, cwd, host, effect, walk);
         if let Some(deleted) = deleted {
             target.removes = true;
             target.bounds = deleted.names.as_ref().map(|names| {
@@ -435,6 +449,7 @@ fn listing_arguments(
         hidden,
         expression: args.len(),
         bounds,
+        levels: None,
     }
 }
 
@@ -520,6 +535,7 @@ fn find_arguments(args: &[Word], cwd: &str) -> Listing {
         hidden: true,
         expression,
         bounds: find::bounds(args, expression),
+        levels: find::max_depth(&args[expression..]),
     }
 }
 
