@@ -1,0 +1,15 @@
+{"rows":[
+{"id":"rg-help","partition":"informational","cwd":"$H","input":{"command":"rg --help"},"expected":"N"},
+{"id":"rg-short-version","partition":"informational","cwd":"$H","input":{"command":"rg -V"},"expected":"N"},
+{"id":"ag-version","partition":"informational","cwd":"$H","input":{"command":"ag --version"},"expected":"N"},
+{"id":"fd-version","partition":"informational","cwd":"$H","input":{"command":"fd --version"},"expected":"N"},
+{"id":"tree-version","partition":"informational","cwd":"$H","input":{"command":"tree --version"},"expected":"N"},
+{"id":"rg-pattern-spells-help","partition":"informational","cwd":"$H","input":{"command":"rg -e --help"},"expected":"D","wire_text":"broad_scan"},
+{"id":"fd-extension-spells-version","partition":"informational","cwd":"$H","input":{"command":"fd -e --version"},"expected":"D","wire_text":"broad_scan"},
+{"id":"rg-short-version-after-unresolved-option","partition":"informational","cwd":"$H","input":{"command":"rg \"$o\" -V"},"expected":"D"},
+{"id":"grep-help-as-abbreviated-label-value","partition":"informational","input":{"command":"grep --lab --help . .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"grep-version-as-abbreviated-label-value","partition":"informational","input":{"command":"grep --lab -V . .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"grep-help-as-abbreviated-exclude-dir-value","partition":"informational","input":{"command":"grep -e . --exclude-d --help .env"},"expected":"D","wire_text":"credential_file"},
+{"id":"fd-version-after-unknown-option","partition":"informational","cwd":"$H","input":{"command":"fd --frobnicate --version"},"expected":"D","wire_text":"broad_scan"},
+{"id":"tree-human-sizes","partition":"informational","cwd":"$H","input":{"command":"tree -h"},"expected":"D","wire_text":"broad_scan"}
+]}

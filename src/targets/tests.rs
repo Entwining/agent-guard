@@ -215,7 +215,6 @@ mod record_tests {
     fn search_flag_has_an_explicit_owner() {
         assert!(targets("rg needle")[0].search);
         assert!(!targets("rg needle public")[0].search);
-        assert!(!targets("rg --help")[0].search);
         assert!(!targets("git log -p public")[0].search);
     }
 

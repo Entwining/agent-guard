@@ -42,6 +42,8 @@ pub mod global_option_values_never_consume_an_option;
 pub mod global_pattern_names_follow_the_generic_owner;
 #[path = "targets/grep_equals_values_and_install_destination_keep_owner_roles.rs"]
 pub mod grep_equals_values_and_install_destination_keep_owner_roles;
+#[path = "targets/help_and_version_options_search_nothing.rs"]
+pub mod help_and_version_options_search_nothing;
 #[path = "targets/launchers_run_their_inner_command.rs"]
 pub mod launchers_run_their_inner_command;
 #[path = "targets/listing_option_values_and_children.rs"]

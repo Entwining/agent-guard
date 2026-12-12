@@ -8,8 +8,16 @@ pub(super) fn infer_search(
     host: HostFacts<'_>,
     effects: &mut Effects,
 ) {
-    let (mut operands, glob_words, hidden, names, recursive) =
+    let (mut operands, glob_words, names, visibility) =
         search_arguments(program, args, cwd, host, effects);
+    // An option word whose role the arguments prove prints help or the
+    // version, and the program exits without searching.
+    if visibility.prints && effects.unproven.is_none() {
+        return;
+    }
+    let Visibility {
+        hidden, recursive, ..
+    } = visibility;
     let (globs_enter_hidden, filters) = glob_filters(program, hidden, &glob_words);
     let reaches_hidden = program == "grep" || hidden || globs_enter_hidden;
     let pathless = operands.is_empty()
@@ -39,7 +47,7 @@ pub(super) fn infer_search(
             if names { Effect::List } else { Effect::Read },
             walk,
         );
-        target.search = implicit && !args.iter().any(|arg| arg == "--help" || arg == "-h");
+        target.search = implicit;
         if items {
             target.via = Via::Items;
         }
@@ -78,7 +86,7 @@ pub(super) fn rg_listing(
     cwd: &str,
     host: HostFacts<'_>,
 ) -> Option<(Vec<Word>, bool, Option<Vec<String>>)> {
-    let (mut roots, globs, hidden, names, _) =
+    let (mut roots, globs, names, Visibility { hidden, .. }) =
         search_arguments("rg", args, cwd, host, &mut Effects::default());
     if !names {
         return None;
@@ -195,7 +203,7 @@ fn search_arguments(
     cwd: &str,
     host: HostFacts<'_>,
     effects: &mut Effects,
-) -> (Vec<Word>, Vec<Word>, bool, bool, bool) {
+) -> (Vec<Word>, Vec<Word>, bool, Visibility) {
     let mut operands = Vec::new();
     let mut globs = Vec::new();
     let mut explicit = false;
@@ -210,6 +218,7 @@ fn search_arguments(
     let mut unproven_pattern = false;
     while position < args.len() {
         let arg = &args[position];
+        let prints = visibility.prints;
         if options && effects.unproven.is_none() && arg.exact() == Some("--") {
             options = false;
             position += 1;
@@ -262,6 +271,9 @@ fn search_arguments(
         } else {
             operands.push(arg.clone());
         }
+        // An abbreviated long option can take a later help or version word as
+        // its value, so only the first word proves the program only prints.
+        visibility.prints &= position == 0 || prints;
         if let Some((key, inline)) = value_option {
             let value = inline.or_else(|| {
                 position += usize::from(!scan);
@@ -303,10 +315,7 @@ fn search_arguments(
     }
     effects.independent_arguments = independent_operands(args, &operands);
     effects.bre_advice = bre_advice(program, fixed, &patterns);
-    let Visibility {
-        hidden, recursive, ..
-    } = visibility;
-    (operands, globs, hidden, names, recursive)
+    (operands, globs, names, visibility)
 }
 
 /// The long options that select a ripgrep search output mode, as `-c` and
@@ -320,14 +329,16 @@ const SEARCH_MODES: [&str; 5] = [
     "json",
 ];
 
-/// Whether the search enters hidden names and directories, as its options
-/// so far select.
+/// Whether the search enters hidden names and directories, and whether it
+/// prints instead of searching, as its options so far select.
 #[derive(Clone, Copy, Default)]
 struct Visibility {
     hidden: bool,
     no_hidden: bool,
     unrestricted: usize,
     recursive: bool,
+    /// Whether an option prints help or the version.
+    prints: bool,
 }
 
 fn long_visibility(program: &str, key: &str, visibility: &mut Visibility) {
@@ -349,6 +360,7 @@ fn long_visibility(program: &str, key: &str, visibility: &mut Visibility) {
             visibility.recursive = program == "grep";
             visibility.hidden |= visibility.recursive;
         }
+        "help" | "version" => visibility.prints = true,
         _ => {}
     }
 }
@@ -398,6 +410,8 @@ fn short_flags(
 ) -> (Option<(usize, char)>, bool, Visibility) {
     let mut fixed = false;
     for (offset, ch) in arg.char_indices().skip(1) {
+        visibility.prints |=
+            program == "rg" && matches!(ch, 'h' | 'V') || program == "grep" && ch == 'V';
         if program == "rg" {
             fixed |= ch == 'F';
             *names &= !matches!(ch, 'c' | 'l');
