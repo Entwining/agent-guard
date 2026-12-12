@@ -3,6 +3,7 @@ use crate::record::{Handoff, WalkRun};
 use std::collections::BTreeMap;
 
 /// What a listing's arguments say about its walk.
+#[derive(Default)]
 struct Listing {
     /// The paths it walks.
     paths: Vec<Word>,
@@ -367,6 +368,19 @@ fn listing_arguments(
     );
     if let Some(start) = binding.unproven {
         effects.unproven.get_or_insert(start);
+    }
+    // Help and the version are printed without listing anything.
+    if binding.unproven.is_none()
+        && ["--help", "--version"]
+            .iter()
+            .chain(if program == "fd" {
+                &["-h", "-V"][..]
+            } else {
+                &[][..]
+            })
+            .any(|flag| binding.has(flag))
+    {
+        return Listing::default();
     }
     let mut base = cwd.to_owned();
     let mut paths = Vec::new();
