@@ -1,76 +1,11 @@
 mod alternatives;
+mod matcher;
 mod name_bounds;
 pub(super) use alternatives::alternatives;
+pub(super) use matcher::Matcher;
 pub(crate) use name_bounds::{filter_bounds, name_bounds};
 
-use std::collections::{BTreeMap, HashSet};
-
-#[derive(Default)]
-pub(super) struct Matcher {
-    components: BTreeMap<String, BTreeMap<String, bool>>,
-    #[cfg(test)]
-    pub(super) component_evaluations: usize,
-    #[cfg(test)]
-    pub(super) component_queries: usize,
-    #[cfg(test)]
-    path_states: usize,
-}
-
-impl Matcher {
-    pub(super) fn component(&mut self, pattern: &str, subject: &str) -> bool {
-        #[cfg(test)]
-        {
-            self.component_queries += 1;
-        }
-        if let Some(result) = self
-            .components
-            .get(pattern)
-            .and_then(|subjects| subjects.get(subject))
-        {
-            return *result;
-        }
-        #[cfg(test)]
-        {
-            self.component_evaluations += 1;
-        }
-        let result = component(pattern, subject);
-        if let Some(subjects) = self.components.get_mut(pattern) {
-            subjects.insert(subject.into(), result);
-        } else {
-            self.components
-                .insert(pattern.into(), BTreeMap::from([(subject.into(), result)]));
-        }
-        result
-    }
-
-    pub(super) fn visible_component(&mut self, pattern: &str, subject: &str, hidden: bool) -> bool {
-        (hidden
-            || !subject.starts_with('.')
-            || pattern.starts_with('.')
-            || pattern.starts_with("\\."))
-            && self.component(pattern, subject)
-    }
-
-    pub(super) fn identifies_component(&mut self, pattern: &str, protected: &str) -> bool {
-        let fixed = pattern.trim_matches(['*', '?']);
-        !fixed.is_empty()
-            && (self.component(protected, fixed)
-                || self.component(fixed, protected.trim_matches('*')))
-    }
-
-    pub(super) fn path(&mut self, pattern: &str, subject: &str) -> bool {
-        self.visible_path(pattern, subject, true)
-    }
-
-    /// Whether a pattern matches a path whose dot components it reaches
-    /// only when `hidden` or by spelling the dot.
-    pub(super) fn visible_path(&mut self, pattern: &str, subject: &str, hidden: bool) -> bool {
-        match self.path_checked(pattern, subject, hidden, None) {
-            Ok(result) => result,
-            Err(_) => unreachable!("a match without a deadline cannot expire"),
-        }
-    }
-}
+use std::collections::HashSet;
 
 #[derive(Clone)]
 enum Token {
@@ -500,52 +435,6 @@ pub(super) fn shell_syntax(component: &str) -> bool {
             "*?[{($`".contains(ch)
         }
     })
-}
-
-impl Matcher {
-    pub(super) fn path_checked(
-        &mut self,
-        pattern: &str,
-        subject: &str,
-        hidden: bool,
-        deadline: Option<std::time::Instant>,
-    ) -> Result<bool, crate::CheckError> {
-        crate::check_deadline(deadline)?;
-        let p: Vec<_> = pattern.split('/').collect();
-        let s: Vec<_> = subject.split('/').collect();
-        if p.iter().filter(|part| **part != "**").count() > s.len()
-            || p.last() != Some(&"**") && !self.component(p[p.len() - 1], s[s.len() - 1])
-        {
-            return Ok(false);
-        }
-        let mut pending = vec![(0, 0)];
-        let mut seen = HashSet::new();
-        while let Some((i, j)) = pending.pop() {
-            crate::check_deadline(deadline)?;
-            if !seen.insert((i, j)) {
-                continue;
-            }
-            #[cfg(test)]
-            {
-                self.path_states += 1;
-            }
-            if i == p.len() {
-                if j == s.len() {
-                    return Ok(true);
-                }
-                continue;
-            }
-            if p[i] == "**" {
-                pending.push((i + 1, j));
-                if j < s.len() && (hidden || !s[j].starts_with('.')) {
-                    pending.push((i, j + 1));
-                }
-            } else if j < s.len() && self.visible_component(p[i], s[j], hidden) {
-                pending.push((i + 1, j + 1));
-            }
-        }
-        Ok(false)
-    }
 }
 
 #[cfg(test)]
