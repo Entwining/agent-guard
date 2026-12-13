@@ -1,0 +1,19 @@
+{"rows":[
+{"id":"rg-help","partition":"informational","cwd":"$H","input":{"command":"rg --help"},"expected":"N"},
+{"id":"rg-short-help","partition":"informational","cwd":"$H","input":{"command":"rg -h"},"expected":"N"},
+{"id":"rg-short-version","partition":"informational","cwd":"$H","input":{"command":"rg -V"},"expected":"N"},
+{"id":"ag-version","partition":"informational","cwd":"$H","input":{"command":"ag --version"},"expected":"N"},
+{"id":"fd-version","partition":"informational","cwd":"$H","input":{"command":"fd --version"},"expected":"N"},
+{"id":"fd-short-help","partition":"informational","cwd":"$H","input":{"command":"fd -h"},"expected":"N"},
+{"id":"tree-version","partition":"informational","cwd":"$H","input":{"command":"tree --version"},"expected":"N"},
+{"id":"versions-in-a-loop","partition":"informational","cwd":"$H","input":{"command":"for c in git rg fd jq; do printf \"%s: \" $c; (timeout 8 $c --version 2>&1 | head -1 | cut -c1-80) || echo fail; done"},"expected":"N"},
+{"id":"rg-pattern-spells-help","partition":"informational","cwd":"$H","input":{"command":"rg -e --help"},"expected":"D","wire_text":"broad_scan"},
+{"id":"fd-extension-spells-version","partition":"informational","cwd":"$H","input":{"command":"fd -e --version"},"expected":"D","wire_text":"broad_scan"},
+{"id":"rg-version-after-unresolved-option","partition":"informational","cwd":"$H","input":{"command":"rg \"$o\" -V"},"expected":"D","wire_text":"broad_scan"},
+{"id":"fd-version-after-unknown-option","partition":"informational","cwd":"$H","input":{"command":"fd --frobnicate --version"},"expected":"D","wire_text":"broad_scan"},
+{"id":"version-beside-a-named-root","partition":"informational","cwd":"$H","input":{"command":"rg --version $H"},"expected":"D","wire_text":"broad_scan"},
+{"id":"tree-human-sizes","partition":"informational","cwd":"$H","input":{"command":"tree -h"},"expected":"D","wire_text":"broad_scan"},
+{"id":"ack-version","partition":"informational","cwd":"$H","input":{"command":"ack --version"},"expected":"D","wire_text":"broad_scan"},
+{"id":"xargs-replaces-the-option","partition":"informational","cwd":"$H","input":{"command":"xargs -I --help rg --help < opts"},"expected":"D","wire_text":"broad_scan"},
+{"id":"xargs-replaces-the-option-in-code","partition":"informational","cwd":"$H","input":{"command":"xargs -I --help sh -c 'rg --help' < opts"},"expected":"D","wire_text":"broad_scan"}
+]}
