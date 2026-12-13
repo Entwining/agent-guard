@@ -1,7 +1,7 @@
 use super::{Result, sha256_hex};
 use rustix::{
     fs::{OFlags, fcntl_getfl, fcntl_setfl},
-    process::{Pid, Signal, kill_process, kill_process_group, test_kill_process},
+    process::{Pid, Signal, kill_process_group, test_kill_process},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -72,13 +72,6 @@ pub fn kill_group(pid: i32, mut leader: Option<&mut Child>) -> Result<()> {
             }
             Err(e) => return Err(e.into()),
         }
-    }
-}
-pub fn kill_pid(pid: i32) -> Result<()> {
-    let pid = Pid::from_raw(pid).ok_or("invalid process identity")?;
-    match kill_process(pid, Signal::KILL) {
-        Ok(()) | Err(rustix::io::Errno::SRCH) => Ok(()),
-        Err(e) => Err(e.into()),
     }
 }
 pub fn alive(pid: i32) -> Result<bool> {
@@ -345,7 +338,6 @@ pub fn source_bindings(root: &Path) -> Result<Vec<Binding>> {
         "rust-toolchain.toml",
         "VERSION",
         "Makefile",
-        "bin/agent-guard",
         "docs/setup.md",
         "src",
         "examples",

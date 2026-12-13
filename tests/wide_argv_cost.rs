@@ -16,7 +16,7 @@ fn native_checker_completes_sixteen_thousand_operands_without_losing_protection(
         let source = row["command"].as_str().unwrap().replace("$WORDS", &words);
         let body = fixture.body(&json!({"tool":"Bash","input":{"command":source}}));
         for consumer in ["claude", "codex", "pi"] {
-            let mut child = Command::new(env!("CARGO_BIN_EXE_agent-guard-native"))
+            let mut child = Command::new(env!("CARGO_BIN_EXE_agent-guard"))
                 .args(["--checker", "--runtime", consumer, "--cwd"])
                 .arg(&fixture.project)
                 .env("HOME", &fixture.home)

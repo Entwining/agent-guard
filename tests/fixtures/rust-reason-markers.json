@@ -35,10 +35,8 @@
   "checker": [
     {"id": "usage"}
   ],
-  "shell_entry": [
+  "entry": [
     {"id": "relative_home", "detail": "HOME is not an absolute path"},
-    {"id": "entry_unreadable", "detail": "entry path unreadable"},
-    {"id": "runner_missing", "detail": "native runner missing"},
     {"id": "checker_incomplete", "detail": "guard failed"},
     {"id": "reason_missing", "detail": "guard gave no reason"}
   ],

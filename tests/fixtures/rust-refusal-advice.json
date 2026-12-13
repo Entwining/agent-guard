@@ -37,7 +37,7 @@
       "sentence": "The agent guard could not complete this check, so the call is blocked. Run `agent-guard --version`, then one call that reads a single public file; if that call is blocked too, report this message to the user, with the version if `agent-guard --version` ran. Otherwise split the blocked call into smaller calls naming explicit public targets, then recheck each call; if a call naming a single target is still blocked, report that target and this message to the user and continue with work that does not need it."
     }
   ],
-  "shell_fault": {
+  "entry_fault": {
     "reason": "guard failed",
     "alternative": "Split the work into smaller calls naming explicit public targets and recheck each call; if a call naming a single target is still blocked, report that target and this message to the user and continue with work that does not need it",
     "report_step": "run agent-guard --version and report this message to the user, with the version if that command ran"

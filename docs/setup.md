@@ -176,7 +176,7 @@ Moving or hard-linking a protected file to an unprotected name is refused: the r
 
 Each refusal names what to do instead, and a denial ends with the path or command that triggered it, as in ``Triggered by `~/.aws/credentials`.`` Deadline and resource-limit refusals ask for smaller calls with explicit public targets. A malformed event or another checker fault names steps the agent can take itself: run `agent-guard --version` and one call that reads a single public file, and report the message to the user, with the version if `agent-guard --version` ran, only if that call is blocked too. After a malformed event, the agent also reports when the same call is blocked again, because the guard then needs an update for the runtime's hook event. After another fault, the agent splits the call into calls naming explicit public targets, reports a call naming a single target that is still blocked, with that target, and continues with work that does not need it. None of these steps authorizes the blocked operation.
 
-The serialized event is limited to 262,144 bytes, and shell substitutions/groups to 64 simultaneous nested delimiters. Excess input or nesting, a relative working directory, and invalid UTF-8 are refused with a reason that asks the caller to shorten or split the request, supply an absolute working directory, or encode UTF-8. Malformed events, filesystem probe faults and other operational errors remain failed checks; the hook blocks both kinds with exit status `2`. The entry deadline is 3 seconds, below the example consumer timeout of 5 seconds. A cancelled check stops and reaps its child processes before the hook returns.
+The serialized event is limited to 262,144 bytes, and shell substitutions/groups to 64 simultaneous nested delimiters. Excess input or nesting, a relative working directory, and invalid UTF-8 are refused with a reason that asks the caller to shorten or split the request, supply an absolute working directory, or encode UTF-8. Malformed events, filesystem probe faults and other operational errors remain failed checks; the hook blocks both kinds with exit status `2`. The entry deadline is 2.8 seconds, below the example consumer timeout of 5 seconds; a check still running then is blocked with `checker_incomplete`. A guard that crashes before it answers exits without a verdict, and the registrations above block that call: Claude Code and Codex through `onFailure`, and the Pi extension for any status other than `0`.
 
 ## Reason markers
 
@@ -188,7 +188,7 @@ Every blocking reason produced by the guard or the documented Pi extension start
 
 Hook failures blocked by Claude Code's or Codex's `onFailure` setting use that runtime's own diagnostic, outside the guard's marker contract.
 
-The marker is `[<class>:agent-guard/<id>]`, followed by one space and the reason. For Claude Code, a reason the checker gives after reading the event keeps its `DENIED:` prefix after the marker; every other reason, such as a usage or shell entry failure, follows the marker directly. The class is the disposition:
+The marker is `[<class>:agent-guard/<id>]`, followed by one space and the reason. For Claude Code, a reason the checker gives after reading the event keeps its `DENIED:` prefix after the marker; every other reason, such as a usage or entry failure, follows the marker directly. The class is the disposition:
 
 - `policy`: the call reaches protected material; the reason names a safe alternative.
 - `coverage`: the event exceeds the guard's size or nesting limit, or lacks an absolute working directory or valid UTF-8; splitting or correcting the call makes it checkable.
@@ -226,9 +226,7 @@ The ID names the checked condition. A condition that can block in more than one 
 | `deadline` | error | The check did not finish before its deadline |
 | `usage` | error | The hook command line is not a supported invocation |
 | `relative_home` | error | `HOME` is not an absolute path |
-| `entry_unreadable` | error | The entry cannot resolve its own path |
-| `runner_missing` | error | The package directory or its native runner is missing or not usable |
-| `checker_incomplete` | error | The checker ended without a verdict |
+| `checker_incomplete` | error | The checker ended without a verdict or was still running at the entry deadline |
 | `reason_missing` | error | The checker blocked the call without a reason |
 | `guard_unavailable` | error | The [Pi extension](#register-pi) received no reason from the guard |
 

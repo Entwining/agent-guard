@@ -9,12 +9,8 @@ fn built_package_passes_each_registered_protocol_case() {
         include_bytes!("../../VERSION"),
     )
     .unwrap();
-    write_executable(&entry, include_bytes!("../../bin/agent-guard"));
-    fs::copy(
-        env!("CARGO_BIN_EXE_agent-guard-native"),
-        root.path().join("package/bin/agent-guard-native"),
-    )
-    .unwrap();
+    fs::remove_file(&entry).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_agent-guard"), &entry).unwrap();
     assert_protocol(&verifier(root.path(), &entry).output().unwrap());
     assert_clean(root.path());
 }
@@ -73,7 +69,7 @@ fn advice_decoding_preserves_folded_names_repeated_fields_and_nulls() {
     clippy::disallowed_methods,
     reason = "This integration test resolves its synthetic installed entry alias for the identity assertion."
 )]
-fn installation_resolves_aliases_and_binds_both_executable_hashes() {
+fn installation_resolves_aliases_and_binds_the_executable_hash() {
     let root = root();
     let entry = package(root.path(), "none");
     let alias = root.path().join("alias");
@@ -85,18 +81,13 @@ fn installation_resolves_aliases_and_binds_both_executable_hashes() {
         "Executable: {}\n",
         fs::canonicalize(&entry).unwrap().display()
     )));
-    for (label, path) in [
-        ("Entry", entry),
-        ("Native", root.path().join("package/bin/agent-guard-native")),
-    ] {
-        assert!(out.contains(&format!(
-            "{label} SHA256: {}\n",
-            Sha256::digest(fs::read(path).unwrap())
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        )));
-    }
+    assert!(out.contains(&format!(
+        "Entry SHA256: {}\n",
+        Sha256::digest(fs::read(entry).unwrap())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    )));
 }
 
 #[test]
@@ -127,7 +118,6 @@ fn invalid_and_incomplete_installations_fail_before_acceptance() {
         "relative",
         "missing",
         "undeclared",
-        "missing-native",
         "missing-version",
         "invalid-version",
         "not-executable",
@@ -142,9 +132,6 @@ fn invalid_and_incomplete_installations_fail_before_acceptance() {
                 let other = entry.with_file_name("undeclared");
                 fs::copy(&entry, &other).unwrap();
                 entry = other;
-            }
-            "missing-native" => {
-                fs::remove_file(entry.with_file_name("agent-guard-native")).unwrap()
             }
             "missing-version" => fs::remove_file(root.path().join("package/VERSION")).unwrap(),
             "invalid-version" => {
@@ -171,10 +158,7 @@ fn invalid_and_incomplete_installations_fail_before_acceptance() {
 fn version_mismatch_fails_before_protocol_and_removes_temporary_home() {
     let root = root();
     let entry = package(root.path(), "none");
-    write_executable(
-        &entry.with_file_name("agent-guard-native"),
-        b"#!/bin/sh\nprintf 'agent-guard 0.0.1\\n'\n",
-    );
+    fs::write(root.path().join("package/VERSION"), "0.0.1\n").unwrap();
     let output = verifier(root.path(), &entry).output().unwrap();
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("does not match VERSION"));

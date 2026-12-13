@@ -21,10 +21,8 @@ const ADVICE: &str = "rg -r means --replace. Drop -r; use -n for line numbers, o
 
 struct Installation {
     entry: PathBuf,
-    native: PathBuf,
     version: String,
     entry_hash: String,
-    native_hash: String,
 }
 
 #[expect(
@@ -90,14 +88,6 @@ fn installed(args: &[String]) -> Result<Installation, String> {
     {
         return Err("installed VERSION is missing or invalid".into());
     }
-    let native_path = bin.join("agent-guard-native");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "The installed native owner resolves its identity before hashing and invoking it."
-    )]
-    let native = fs::canonicalize(&native_path)
-        .map_err(|error| path_error("lstat", &native_path, &error))?;
-    executable(&native)?;
     let hash = |path: &Path| {
         fs::read(path)
             .map(|body| {
@@ -109,13 +99,10 @@ fn installed(args: &[String]) -> Result<Installation, String> {
             .map_err(|error| path_error("open", path, &error))
     };
     let entry_hash = hash(&entry)?;
-    let native_hash = hash(&native)?;
     Ok(Installation {
         entry,
-        native,
         version,
         entry_hash,
-        native_hash,
     })
 }
 
@@ -130,11 +117,10 @@ fn verify(
     let pkg = installed(args).map_err(|error| format!("setup\t{error}"))?;
     writeln!(
         stdout,
-        "Executable: {}\nVersion: {}\nEntry SHA256: {}\nNative SHA256: {}",
+        "Executable: {}\nVersion: {}\nEntry SHA256: {}",
         pkg.entry.display(),
         pkg.version,
-        pkg.entry_hash,
-        pkg.native_hash
+        pkg.entry_hash
     )
     .map_err(|error| error.to_string())?;
     let temporary = tempfile::Builder::new()
@@ -339,19 +325,25 @@ fn verify_versions(
     root: &Path,
     interrupted: &AtomicUsize,
 ) -> Result<(), String> {
-    for path in [&pkg.native, &pkg.entry] {
-        let result = execute_package(path, &["--version"], &[], cwd, home, root, interrupted)?;
-        if result.timed_out
-            || result.signal.is_some()
-            || result.exit != 0
-            || !result.stderr.is_empty()
-            || result.stdout != format!("agent-guard {}\n", pkg.version)
-        {
-            return Err(format!(
-                "installed version does not match VERSION: {}",
-                path.display()
-            ));
-        }
+    let result = execute_package(
+        &pkg.entry,
+        &["--version"],
+        &[],
+        cwd,
+        home,
+        root,
+        interrupted,
+    )?;
+    if result.timed_out
+        || result.signal.is_some()
+        || result.exit != 0
+        || !result.stderr.is_empty()
+        || result.stdout != format!("agent-guard {}\n", pkg.version)
+    {
+        return Err(format!(
+            "installed version does not match VERSION: {}",
+            pkg.entry.display()
+        ));
     }
     Ok(())
 }

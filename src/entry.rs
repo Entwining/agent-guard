@@ -1,4 +1,4 @@
-//! Runner and checker boundaries for the native guard behind the shell entry.
+//! The executable boundary: the hook entry and the checker it runs in process.
 
 use crate::{
     Context, Event,
@@ -8,18 +8,15 @@ use crate::{
 use std::{
     cell::Cell,
     io::{self, Read, Write},
-    os::fd::AsFd,
-    os::unix::process::ExitStatusExt,
+    os::unix::ffi::OsStrExt,
     path::Path,
-    process::{Command, ExitStatus, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
 pub const CHECKER_TIMEOUT: Duration = Duration::from_millis(2500);
-pub const SUPERVISOR_TIMEOUT: Duration = Duration::from_millis(2800);
-pub const ENTRY_TIMEOUT: Duration = Duration::from_secs(3);
-
-const USAGE: &str = "usage: agent-guard --runtime claude|codex|pi < event.json\n";
+/// The whole call, from entry to verdict, well inside every consumer's hook timeout.
+pub const ENTRY_TIMEOUT: Duration = Duration::from_millis(2800);
 
 fn options(args: &[String]) -> Option<(Consumer, String)> {
     let mut runtime = "";
@@ -112,8 +109,8 @@ pub fn check(
         let wire = adapters::render(consumer, &result);
         output.write_all(wire.stdout.as_bytes())?;
         error.write_all(wire.stderr.as_bytes())?;
-        // A rendered check failure exits like a denial so the shell entry
-        // forwards its reason; only an unrendered fault exits 1 and is dropped.
+        // A rendered check failure exits like a denial so the entry
+        // publishes its reason; only an unrendered fault exits 1 and is dropped.
         Ok(wire.exit)
     })();
     match result {
@@ -211,82 +208,94 @@ fn canonical(path: &Path) -> Option<String> {
     }
 }
 
-pub fn checker_status(status: i32) -> i32 {
-    if status == 2 { 3 } else { status }
+fn fault(error: &mut dyn Write, marker: &str, cause: &str) -> i32 {
+    let _ = writeln!(
+        error,
+        "[error:agent-guard/{marker}] The agent guard could not complete its check ({cause}), so this call is blocked. Split the work into smaller calls naming explicit public targets and recheck each call; if a call naming a single target is still blocked, report that target and this message to the user and continue with work that does not need it. If a call that reads a single public file is blocked too, run agent-guard --version and report this message to the user, with the version if that command ran."
+    );
+    2
 }
 
-pub fn status_code(status: ExitStatus) -> i32 {
-    status
-        .code()
-        .unwrap_or_else(|| 128 + status.signal().unwrap_or(1))
+/// Checks the event into buffers, so a check that panics or misses the entry
+/// deadline publishes nothing it produced. The directory the consumer started
+/// the hook in stands in for an event that names none.
+fn evaluate(args: &[String], input: &mut dyn Read) -> (i32, Vec<u8>, Vec<u8>) {
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let cwd = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| cwd.into_os_string().into_string().ok());
+    let status = cwd.map_or(1, |cwd| {
+        let mut args = args.to_vec();
+        args.extend(["--cwd".to_owned(), cwd]);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            check(&args, input, &mut stdout, &mut stderr)
+        }))
+        .unwrap_or(1)
+    });
+    (status, stdout, stderr)
 }
 
-pub fn supervise(command: &mut Command) -> io::Result<i32> {
-    let deadline = Instant::now() + SUPERVISOR_TIMEOUT;
-    let mut child = command.spawn()?;
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Ok(status_code(status)),
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(2)),
-            result => {
-                // Even a polling or kill error must finish ownership of the child.
-                let killed = child.kill();
-                let waited = child.wait();
-                result?;
-                killed?;
-                return waited.map(status_code);
-            }
+fn publish(status: i32, stdout: &[u8], stderr: &[u8]) -> i32 {
+    match status {
+        0 => {
+            let _ = io::stdout().write_all(stdout);
+            0
         }
+        2 if !stderr.is_empty() => {
+            let _ = io::stderr().write_all(stderr);
+            2
+        }
+        2 => fault(&mut io::stderr(), "reason_missing", "guard gave no reason"),
+        _ => fault(&mut io::stderr(), "checker_incomplete", "guard failed"),
     }
 }
 
-pub fn run(args: &[String]) -> io::Result<i32> {
-    let mut child = Command::new(std::env::current_exe()?);
-    // Sharing the stdout destination avoids an intermediary pipe that could
-    // stall while the parent waits for the checker.
-    let stdout = io::stdout().as_fd().try_clone_to_owned()?;
-    child
-        .arg("--supervised-checker")
-        .args(args)
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::from(stdout));
-    supervise(&mut child)
-}
-
-pub fn lead_process_group() -> io::Result<()> {
-    // The shell entry kills -$pid once this runner exits. Leading the group before
-    // reading stdin or starting a child means a runner that began work always
-    // owns that group, and every descendant inherits it.
-    nix::unistd::setpgid(nix::unistd::Pid::from_raw(0), nix::unistd::Pid::from_raw(0))?;
-    std::thread::Builder::new().spawn(|| {
-        std::thread::sleep(ENTRY_TIMEOUT);
-        // The group includes this runner, so a delivered kill also ends this call.
-        if nix::sys::signal::killpg(nix::unistd::getpgrp(), nix::sys::signal::Signal::SIGKILL)
-            .is_err()
-        {
-            std::process::abort();
-        }
-    })?;
-    Ok(())
-}
-
-pub fn run_group(args: &[String]) -> io::Result<i32> {
-    lead_process_group()?;
-    run(args)
-}
-
 #[expect(
-    clippy::print_stderr,
-    reason = "The executable boundary reports usage and runner faults, which the shell entry blocks as guard failures."
+    clippy::disallowed_methods,
+    reason = "The entry deadline ends the call while the check may still be running, and returning from main would wait for it."
 )]
+fn expire() -> ! {
+    fault(&mut io::stderr(), "checker_incomplete", "guard failed");
+    std::process::exit(2)
+}
+
+/// Runs one hook call. The verdict and the entry deadline race to claim the
+/// call, and only the winner writes; a crash that ends the process without
+/// either is left to the consumer's failure policy.
+pub fn run(args: &[String], input: &mut dyn Read) -> i32 {
+    let started = Instant::now();
+    if !std::env::var_os("HOME").is_some_and(|home| home.as_bytes().starts_with(b"/")) {
+        return fault(
+            &mut io::stderr(),
+            "relative_home",
+            "HOME is not an absolute path",
+        );
+    }
+    static CLAIMED: AtomicBool = AtomicBool::new(false);
+    let watchdog = std::thread::Builder::new().spawn(move || {
+        std::thread::sleep(ENTRY_TIMEOUT.saturating_sub(started.elapsed()));
+        if !CLAIMED.swap(true, Ordering::AcqRel) {
+            expire();
+        }
+    });
+    if watchdog.is_err() {
+        return fault(&mut io::stderr(), "checker_incomplete", "guard failed");
+    }
+    // A caught panic becomes a fault; its default report would lead stderr.
+    std::panic::set_hook(Box::new(|_| {}));
+    let (status, stdout, stderr) = evaluate(args, input);
+    if CLAIMED.swap(true, Ordering::AcqRel) {
+        // The deadline has written its fault and is ending the process.
+        loop {
+            std::thread::park();
+        }
+    }
+    publish(status, &stdout, &stderr)
+}
+
 pub fn main(args: &[String]) -> i32 {
     match args.first().map(String::as_str) {
-        Some("--version") => {
-            if args.len() != 1 {
-                eprint!("{USAGE}");
-                return 2;
-            }
+        Some("--version") if args.len() == 1 => {
             if writeln!(
                 io::stdout(),
                 "agent-guard {}",
@@ -298,25 +307,13 @@ pub fn main(args: &[String]) -> i32 {
             }
             0
         }
-        Some("--checker" | "--supervised-checker") => {
-            let status = check(
-                &args[1..],
-                &mut io::stdin(),
-                &mut io::stdout(),
-                &mut io::stderr(),
-            );
-            if args[0] == "--supervised-checker" {
-                checker_status(status)
-            } else {
-                status
-            }
-        }
-        _ => match run_group(args) {
-            Ok(status) => status,
-            Err(error) => {
-                eprintln!("{error}");
-                1
-            }
-        },
+        // The checker alone, for development tools and tests that pass `--cwd`.
+        Some("--checker") => check(
+            &args[1..],
+            &mut io::stdin(),
+            &mut io::stdout(),
+            &mut io::stderr(),
+        ),
+        _ => run(args, &mut io::stdin()),
     }
 }
