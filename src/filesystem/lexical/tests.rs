@@ -93,6 +93,40 @@ fn distinct_paths_reuse_components_and_bound_cache_storage() {
 }
 
 #[test]
+fn glob_alternatives_compare_store_names_without_splitting_paths() {
+    // ripgrep's `-g '*.{a,b}'` also searches below the hidden directories
+    // the glob enters, a pattern whose alternatives multiply.
+    for width in [2, 4, 8] {
+        let names: Vec<_> = (0..width).map(|index| format!("e{index}")).collect();
+        let names = names.join(",");
+        let pattern = format!("/p/src/**/.*.{{{names}}}/**/*.{{{names}}}");
+        let mut first = None;
+        for declared in [0, 8, 32] {
+            let dirs: Vec<_> = (0..declared)
+                .map(|index| format!("/h/declared{index}"))
+                .collect();
+            let mut owner = Lexical::new(None, &[], &dirs);
+            assert_eq!(owner.check(&pattern, "/h", true, true).unwrap(), None);
+            assert_eq!(owner.candidate_evaluations, width * width + width + 1);
+            let splits = owner.matcher.path_splits;
+            assert!(
+                splits <= owner.candidate_evaluations,
+                "width={width}, declared={declared}: {splits} splits"
+            );
+            assert_eq!(
+                splits,
+                *first.get_or_insert(splits),
+                "width={width}, declared={declared}"
+            );
+            println!(
+                "alternatives width={width}, declared={declared}, candidates={}, splits={splits}",
+                owner.candidate_evaluations
+            );
+        }
+    }
+}
+
+#[test]
 fn cache_domains_preserve_spelling_visibility_and_deadlines() {
     let packet: serde_json::Value = serde_json::from_str(include_str!(
         "../../../tests/fixtures/rust-batch17e-patterns.json"
