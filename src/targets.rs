@@ -275,3 +275,4 @@ pub(crate) use shells::{ShellSource, shell_invocation};
 use wrappers::{at, child, infer_forwarded};
 
 mod programs;
+pub(crate) use programs::{Intake, intake};

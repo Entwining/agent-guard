@@ -1,0 +1,17 @@
+{"rows":[
+{"id":"root-itself","partition":"depth","input":{"command":"find / -maxdepth 0"},"expected":"N"},
+{"id":"library-one-level","partition":"depth","input":{"command":"find $H/Library -maxdepth 1"},"expected":"N"},
+{"id":"container-itself","partition":"depth","input":{"command":"find $C -maxdepth 0"},"expected":"N"},
+{"id":"home-entries-tested-for-emptiness","partition":"depth","input":{"command":"find $H -maxdepth 0 -empty"},"expected":"N"},
+{"id":"container-tested-for-emptiness","partition":"depth","input":{"command":"find $C -maxdepth 0 -empty"},"expected":"D","wire_text":"app_data"},
+{"id":"home-two-levels","partition":"depth","input":{"command":"find $H -maxdepth 2 -name x"},"expected":"D","wire_text":"broad_scan"},
+{"id":"deepest-depth-wins","partition":"depth","input":{"command":"find $H -maxdepth 1 -maxdepth 3"},"expected":"D","wire_text":"broad_scan"},
+{"id":"unresolved-depth","partition":"depth","input":{"command":"find $H -maxdepth $N"},"expected":"D","wire_text":"broad_scan"},
+{"id":"unknown-primary","partition":"depth","input":{"command":"find $H -maxdepth 1 -unknown"},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-delete","partition":"depth","input":{"command":"find $H -maxdepth 1 -delete"},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-print-to-file","partition":"depth","input":{"command":"find $H -maxdepth 1 -fprint names"},"expected":"D","wire_text":"broad_scan"},
+{"id":"one-level-format-to-file","partition":"depth","input":{"command":"find $H -maxdepth 1 -fprintf names %p"},"expected":"D","wire_text":"broad_scan"},
+{"id":"container-itself-to-exec-listing","partition":"depth","input":{"command":"find $C -maxdepth 0 -exec ls {} ';'"},"expected":"D","wire_text":"app_data"},
+{"id":"containers-one-level","partition":"depth","input":{"command":"find $H/Library/Containers -maxdepth 1"},"expected":"D","wire_text":"app_data"},
+{"id":"container-one-level","partition":"depth","input":{"command":"find $C -maxdepth 1"},"expected":"D","wire_text":"app_data"}
+]}

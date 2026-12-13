@@ -386,8 +386,28 @@ pub struct Command {
     pub stdin: Stdin,
     pub pipeline: Option<PipelineStage>,
     pub nested: bool,
+    /// Whether the program receives exactly its recorded words and
+    /// everything it prints on standard output provably reaches the tool
+    /// result or nothing, passing at most through programs that only display
+    /// or count text. A program relaxes a check whose
+    /// output names what it examined only for a shown command.
+    pub shown: bool,
+    /// Whether an outer `xargs` may rewrite the words this command was
+    /// parsed from, as in `xargs -I{} sh -c 'git log {}'`.
+    pub respelled: bool,
 }
 impl Command {
+    /// Whether the program receives exactly the words in `argv`: no `xargs`
+    /// adds or replaces any, and every word keeps a known position and
+    /// count.
+    pub fn exact_argv(&self) -> bool {
+        !self.respelled
+            && self.handoff.is_none()
+            && self.argv.iter().all(|word| {
+                word.fixed_position && !word.cardinality_unknown && !word.field_count_unknown
+            })
+    }
+
     pub fn unresolved(&self) -> bool {
         self.argv.iter().any(|w| w.expands)
             || self

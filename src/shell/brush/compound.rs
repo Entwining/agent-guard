@@ -31,7 +31,15 @@ pub(super) fn walk_compound(
             });
         }
         CompoundCommand::CaseClause(group) => walk_case(source, group, output)?,
-        CompoundCommand::Coprocess(group) => walk_command(source, &group.body, output, None)?,
+        // The shell reads a coprocess's output from the descriptors it opens.
+        CompoundCommand::Coprocess(group) => {
+            let mut body = Vec::new();
+            walk_command(source, &group.body, &mut body, None)?;
+            output.push(Statement::Redirected(
+                vec![super::redirects::process_output(1)],
+                body,
+            ));
+        }
         CompoundCommand::Arithmetic(group) => output.push(Statement::Expansion(Word {
             raw: group.expr.value.clone(),
             syntax: crate::shell::WordSyntax::Arithmetic,

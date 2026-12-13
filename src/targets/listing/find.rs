@@ -24,6 +24,11 @@ pub(super) struct Bounds {
     pub printed: Handed,
     /// What its `-delete` actions remove; `None` without one.
     pub deleted: Option<Handed>,
+    /// How many levels below each path it examines at most: the deepest
+    /// `-maxdepth`, one more when `-empty` reads a directory's entries.
+    /// `None` when nothing bounds it, the depth is not a literal number, or
+    /// an action does more than print to standard output.
+    pub reach: Option<u32>,
 }
 
 /// The names a name filter selects; `None` when the shell fills it in at run
@@ -52,6 +57,9 @@ pub(super) fn bounds(args: &[Word], start: usize) -> Option<Bounds> {
         execs: BTreeMap::new(),
         actions: false,
         deleted: None,
+        depth: None,
+        empty: false,
+        unbounded: false,
     };
     let whole = parser.or(&Handed::default(), 0)?;
     if parser.at != args.len() {
@@ -71,10 +79,15 @@ pub(super) fn bounds(args: &[Word], start: usize) -> Option<Bounds> {
     } else {
         whole
     };
+    let reach = parser
+        .depth
+        .filter(|_| !parser.unbounded)
+        .and_then(|depth| depth.checked_add(u32::from(parser.empty)));
     Some(Bounds {
         execs: parser.execs,
         printed,
         deleted: parser.deleted,
+        reach,
     })
 }
 
@@ -85,6 +98,11 @@ struct Parser<'a> {
     execs: BTreeMap<usize, Handed>,
     actions: bool,
     deleted: Option<Handed>,
+    depth: Option<u32>,
+    empty: bool,
+    /// An action does more than print to standard output, or the depth is
+    /// not a literal number.
+    unbounded: bool,
 }
 
 impl Parser<'_> {
@@ -195,6 +213,7 @@ impl Parser<'_> {
                 self.value()?;
                 self.value()?;
                 self.actions = true;
+                self.unbounded = true;
                 self.printed.push(Handed::default());
             }
             "-print" | "-print0" | "-ls" => {
@@ -207,12 +226,14 @@ impl Parser<'_> {
                     .position(|word| matches!(word.exact(), Some(";" | "+")))?;
                 self.at += end + 1;
                 self.actions = true;
+                self.unbounded = true;
                 self.execs.insert(index, guard.clone());
                 // The command may print anything, such as a file's contents.
                 self.printed.push(Handed::default());
             }
             "-delete" => {
                 self.actions = true;
+                self.unbounded = true;
                 self.deleted = Some(match self.deleted.take() {
                     None => guard.clone(),
                     Some(deleted) => Handed {
@@ -228,6 +249,7 @@ impl Parser<'_> {
             "-fprint" | "-fprint0" | "-fls" => {
                 self.value()?;
                 self.actions = true;
+                self.unbounded = true;
                 self.printed.push(guard.clone());
             }
             // BSD find also takes `-depth n`, testing the depth below the root.
@@ -239,14 +261,20 @@ impl Parser<'_> {
                     self.at += 1;
                 }
             }
-            "-prune" | "-d" | "-empty" | "-false" | "-true" | "-follow" | "-xdev" | "-x"
-            | "-mount" | "-nouser" | "-nogroup" | "-readable" | "-writable" | "-executable"
-            | "-quit" => {}
-            "-xtype" | "-maxdepth" | "-mindepth" | "-mtime" | "-mmin" | "-atime" | "-amin"
-            | "-ctime" | "-cmin" | "-Btime" | "-Bmin" | "-newer" | "-anewer" | "-cnewer"
-            | "-mnewer" | "-size" | "-user" | "-group" | "-uid" | "-gid" | "-perm" | "-links"
-            | "-inum" | "-samefile" | "-regex" | "-iregex" | "-regextype" | "-fstype"
-            | "-flags" | "-lname" | "-ilname" | "-used" => {
+            "-maxdepth" => match self.value()?.exact().and_then(|value| value.parse().ok()) {
+                Some(levels) => {
+                    self.depth = self.depth.max(Some(levels));
+                }
+                None => self.unbounded = true,
+            },
+            "-empty" => self.empty = true,
+            "-prune" | "-d" | "-false" | "-true" | "-follow" | "-xdev" | "-x" | "-mount"
+            | "-nouser" | "-nogroup" | "-readable" | "-writable" | "-executable" | "-quit" => {}
+            "-xtype" | "-mindepth" | "-mtime" | "-mmin" | "-atime" | "-amin" | "-ctime"
+            | "-cmin" | "-Btime" | "-Bmin" | "-newer" | "-anewer" | "-cnewer" | "-mnewer"
+            | "-size" | "-user" | "-group" | "-uid" | "-gid" | "-perm" | "-links" | "-inum"
+            | "-samefile" | "-regex" | "-iregex" | "-regextype" | "-fstype" | "-flags"
+            | "-lname" | "-ilname" | "-used" => {
                 self.value()?;
             }
             newer if newer.len() == 8 && newer.starts_with("-newer") => {

@@ -48,6 +48,10 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         child.input_cursors = scope.input_cursors.clone();
         child.captured = scope.captured;
         child.output_fds = scope.output_fds.clone();
+        child.respelled = scope.respelled || !command.exact_argv();
+        if destination::output_diverted(command) {
+            child.capture_output();
+        }
         child.flow_guard = scope.flow_guard.clone();
         // The named shell, not the one running this command, owns the
         // child's dialect.

@@ -24,7 +24,13 @@ impl Scope {
     }
     pub(in crate::shell) fn capture(&mut self, channel: usize) {
         self.captured = true;
-        Rc::make_mut(&mut self.output_fds).insert(1, Some(channel));
+        Rc::make_mut(&mut self.output_fds).insert(
+            1,
+            OutputFd {
+                channel: Some(channel),
+                sink: Sink::Pipe(channel),
+            },
+        );
     }
     pub(in crate::shell) fn input(&self, fd: i32) -> Option<&Flow> {
         let id = if fd == 0 {

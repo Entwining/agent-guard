@@ -9,6 +9,8 @@ pub(super) fn child(command: &CommandRecord, argv: &[Word], cwd: &str) -> Comman
         cwd: cwd.to_owned(),
         shell_cwd: cwd.to_owned(),
         nested: command.nested,
+        shown: command.shown,
+        respelled: command.respelled || command.handoff.is_some(),
         program: (!argv.is_empty()).then_some(0),
         wrappers: command.wrappers.clone(),
         wrapper_files: Vec::new(),

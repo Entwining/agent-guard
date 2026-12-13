@@ -28,6 +28,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     stdin: Stdin::None,
                     pipeline: None,
                     nested,
+                    shown: false,
+                    respelled: false,
                 },
                 scope,
             );
@@ -35,6 +37,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         Ok(())
     }
     pub(super) fn emit(&mut self, mut command: Command, scope: &Scope) -> Command {
+        command.respelled |= scope.respelled;
         self.command_coverage(&command, scope);
         let data = command
             .redirects
@@ -62,6 +65,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             ));
         }
         self.output.script.commands.push(command.clone());
+        self.outputs.push(scope.stdout_sink());
         let effects = crate::targets::infer(&command, &command.shell_cwd, self.frontend.host);
         let cwd_dependent = command.argv.iter().any(|word| word.pwd)
             || !effects.code.is_empty()
@@ -105,6 +109,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 ));
             }
             self.output.script.commands.push(copy);
+            self.outputs.push(scope.stdout_sink());
         }
         if self.output.script.commands.len() > 512 {
             self.output.gap(CoverageGap::InspectionBudget);

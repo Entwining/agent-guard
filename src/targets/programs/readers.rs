@@ -1,7 +1,9 @@
 use super::super::*;
 use super::read;
 
+mod filters;
 mod grammars;
+pub(crate) use filters::{Intake, intake};
 
 pub(super) fn listing(args: &[Word], cwd: &str, host: HostFacts<'_>, effects: &mut Effects) {
     effects.independent_arguments = independent_operands(args, args);

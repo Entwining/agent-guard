@@ -18,6 +18,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
     ) -> Result<(), CheckError> {
         let functions = self.functions.clone();
         let mut child = scope.isolated();
+        child.capture_output();
         let result = self.source(source, &mut child, depth);
         self.functions = functions;
         result?;

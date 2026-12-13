@@ -213,6 +213,27 @@ fn process_redirect(
         });
     } else {
         output.push(Statement::Substitution(records));
+        if !matches!(
+            kind,
+            IoFileRedirectKind::Read | IoFileRedirectKind::DuplicateInput
+        ) {
+            redirects.push(process_output(fd.unwrap_or(1)));
+        }
     }
     Ok(())
+}
+
+/// Output into a pipe to another process, which this model does not
+/// follow, so it proves no destination.
+pub(super) fn process_output(fd: i32) -> Redirect {
+    Redirect {
+        fd,
+        duplicate: false,
+        target: Word {
+            raw: crate::shell::PROCESS_OUTPUT.into(),
+            expansions: Vec::new(),
+            syntax: crate::shell::WordSyntax::Literal,
+        },
+        direction: crate::record::Direction::Out,
+    }
 }

@@ -273,7 +273,7 @@ pub(super) struct Scope {
     pub(super) zsh: bool,
     pub(super) pipeline_input: Option<Flow>,
     captured: bool,
-    output_fds: Rc<BTreeMap<i32, Option<usize>>>,
+    output_fds: Rc<BTreeMap<i32, OutputFd>>,
     input_fds: Rc<BTreeMap<i32, usize>>,
     stdin_id: usize,
     input_cursors: Rc<BTreeMap<usize, Flow>>,
@@ -283,6 +283,8 @@ pub(super) struct Scope {
     /// Names no binding lists are unset rather than inherited, after a
     /// proven environment clear.
     inherited_unset: bool,
+    /// An outer `xargs` may rewrite the code this scope runs.
+    respelled: bool,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -330,6 +332,10 @@ pub(super) struct Evaluator<'a, 'b> {
     pub(super) deadline: Option<std::time::Instant>,
     pub(super) parse_cache: BTreeMap<String, std::rc::Rc<super::SourceSyntax>>,
     pub(super) flow: FlowBuilder,
+    /// Where each emitted record's standard output goes, by record index.
+    outputs: Vec<Sink>,
+    /// The records that read each pipe.
+    readers: BTreeMap<usize, std::ops::Range<usize>>,
 }
 
 impl Evaluator<'_, '_> {
@@ -432,6 +438,8 @@ mod child;
 mod command;
 mod compound;
 mod declaration;
+mod destination;
+use destination::{OutputFd, Sink};
 mod directory;
 mod emit;
 mod expansion;

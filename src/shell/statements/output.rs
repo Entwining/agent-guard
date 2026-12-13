@@ -2,28 +2,21 @@ use super::super as shell;
 use super::*;
 
 impl<'a, 'b> Evaluator<'a, 'b> {
-    pub(super) fn redirect_fds(&mut self, scope: &mut Scope, targets: &[crate::record::Redirect]) {
+    /// Applies `targets` to the scope's descriptors and returns its output
+    /// descriptors after them.
+    pub(super) fn redirect_fds(
+        &mut self,
+        scope: &mut Scope,
+        targets: &[crate::record::Redirect],
+    ) -> Rc<BTreeMap<i32, OutputFd>> {
         use crate::record::Direction;
         for target in targets {
-            if target.direction == Direction::Out {
-                let channel = if target.duplicate {
-                    target
-                        .target
-                        .trim_end_matches('-')
-                        .parse::<i32>()
-                        .ok()
-                        .and_then(|fd| scope.output_fds.get(&fd).copied().flatten())
-                } else {
-                    None
-                };
-                Rc::make_mut(&mut scope.output_fds).insert(target.fd, channel);
-                if target.duplicate
-                    && target.target.ends_with('-')
-                    && let Ok(source) = target.target.trim_end_matches('-').parse::<i32>()
-                {
-                    Rc::make_mut(&mut scope.output_fds).insert(source, None);
-                }
-            } else if matches!(
+            // An input redirection of an output descriptor, as `1<>file` or
+            // `1<&3`, also changes where its output goes.
+            if target.direction == Direction::Out || scope.output_fds.contains_key(&target.fd) {
+                scope.redirect_output(target);
+            }
+            if matches!(
                 target.direction,
                 Direction::In | Direction::Heredoc | Direction::Herestring
             ) {
@@ -89,13 +82,19 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 }
             }
         }
+        scope.output_fds.clone()
     }
 
     pub(super) fn guarded_output(&mut self, scope: &Scope, output: &Output) -> Output {
         let channels = output
             .keys()
             .copied()
-            .chain(scope.output_fds.values().filter_map(|channel| *channel))
+            .chain(
+                scope
+                    .output_fds
+                    .values()
+                    .filter_map(|output| output.channel),
+            )
             .collect::<BTreeSet<_>>();
         channels
             .into_iter()
@@ -113,7 +112,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         if scope.flow_end {
             return Output::new();
         }
-        let Some(channel) = scope.output_fds.get(&1).copied().flatten() else {
+        let Some(channel) = scope.output_fds.get(&1).and_then(|output| output.channel) else {
             return Output::new();
         };
         let Some(index) = command.program else {

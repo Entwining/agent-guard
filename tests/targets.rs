@@ -24,12 +24,16 @@ pub mod du_option_files_are_read;
 pub mod fd_option_values_are_not_search_roots;
 #[path = "targets/filters_are_data_and_later_operands_remain_readable.rs"]
 pub mod filters_are_data_and_later_operands_remain_readable;
+#[path = "targets/find_depth_bounds_the_walk.rs"]
+pub mod find_depth_bounds_the_walk;
 #[path = "targets/find_leading_options_preserve_roots.rs"]
 pub mod find_leading_options_preserve_roots;
 #[path = "targets/git_config_values_keep_fallback_read_role.rs"]
 pub mod git_config_values_keep_fallback_read_role;
 #[path = "targets/git_environment_reaches_wrappers_and_child_shells.rs"]
 pub mod git_environment_reaches_wrappers_and_child_shells;
+#[path = "targets/git_metadata_names_no_file_contents.rs"]
+pub mod git_metadata_names_no_file_contents;
 #[path = "targets/git_owns_quoted_pathspec_globs.rs"]
 pub mod git_owns_quoted_pathspec_globs;
 #[path = "targets/git_pathspec_magic_names_its_path.rs"]
@@ -46,6 +50,8 @@ pub mod grep_equals_values_and_install_destination_keep_owner_roles;
 pub mod launchers_run_their_inner_command;
 #[path = "targets/listing_option_values_and_children.rs"]
 pub mod listing_option_values_and_children;
+#[path = "targets/listings_relax_only_for_output_the_agent_sees.rs"]
+pub mod listings_relax_only_for_output_the_agent_sees;
 #[path = "targets/literal_for_lists_execute_each_value_exactly.rs"]
 pub mod literal_for_lists_execute_each_value_exactly;
 #[path = "targets/metadata_operands_do_not_read_credential_contents.rs"]
