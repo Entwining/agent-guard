@@ -55,7 +55,7 @@ Start a new Claude Code session after saving. This matcher covers the named shel
 
 ## Register Codex
 
-Use a [managed `PreToolUse` hook](https://learn.chatgpt.com/docs/hooks) in macOS's [system requirements file](https://learn.chatgpt.com/docs/enterprise/managed-configuration), `/etc/codex/requirements.toml`. Merge these tables with existing requirements rather than replacing the file.
+Use a [managed `PreToolUse` hook](https://learn.chatgpt.com/docs/hooks) in macOS's [system requirements file](https://learn.chatgpt.com/docs/enterprise/managed-configuration), `/etc/codex/requirements.toml`. Merge these tables with existing requirements rather than replacing the file. This registration requires Codex 0.173.0 or later. A hook exit code of `2` blocks the call; `onFailure = "block"` also blocks it if the guard cannot start, reaches the hook timeout, or exits with an unexpected code.
 
 ```toml
 [features]
@@ -71,6 +71,7 @@ matcher = "^Bash$"
 type = "command"
 command = "/opt/homebrew/bin/agent-guard --runtime codex"
 timeout = 5
+onFailure = "block"
 ```
 
 Start a new Codex session and inspect `/hooks` to confirm this `PreToolUse` hook appears as managed. This registration and the verified Codex integration cover Bash calls only. Before adding another matcher, verify that the runtime's tool name and event payload match a supported guard input.
@@ -185,7 +186,7 @@ Every blocking reason produced by the guard or the documented Pi extension start
 [policy:agent-guard/app_data] DENIED: This reads a protected macOS app-data directory. …
 ```
 
-Hook failures blocked by Claude Code's `onFailure` setting use Claude Code's own diagnostic, outside the guard's marker contract.
+Hook failures blocked by Claude Code's or Codex's `onFailure` setting use that runtime's own diagnostic, outside the guard's marker contract.
 
 The marker is `[<class>:agent-guard/<id>]`, followed by one space and the reason. For Claude Code, a reason the checker gives after reading the event keeps its `DENIED:` prefix after the marker; every other reason, such as a usage or shell entry failure, follows the marker directly. The class is the disposition:
 
@@ -237,7 +238,7 @@ The guard is a bounded preflight check: it decides from the targets it infers un
 
 ### Calls that reach the guard
 
-A disabled, skipped, or unregistered hook cannot inspect a call. The documented Claude Code registration and Pi extension block guard launch failures and timeouts; a runtime that treats those failures as non-blocking lets the call proceed unchecked. Custom tools and processes outside the registered runtime are not checked, and neither Claude Code's `Glob`, even from `~`, nor Pi's `find` and `ls` tools are covered by the example matchers or the guard's input handlers. Whether Codex runs the hook for an `exec_command` call made from its code mode is unverified.
+A disabled, skipped, or unregistered hook cannot inspect a call. The documented Claude Code and Codex registrations and Pi extension block guard launch failures and timeouts; a registration without that failure policy, or a runtime release older than it requires, lets the call proceed unchecked. Custom tools and processes outside the registered runtime are not checked, and neither Claude Code's `Glob`, even from `~`, nor Pi's `find` and `ls` tools are covered by the example matchers or the guard's input handlers. Whether Codex runs the hook for an `exec_command` call made from its code mode is unverified.
 
 Tool paths are checked as the consumer resolves them: Claude Code reads a Grep `file_path` as its `path` when `path` is absent and trims surrounding whitespace, and Pi replaces Unicode spaces and drops a leading `@`. A Claude Code Write with only `path` is refused as malformed input. A `file:` spelling in a Claude Code or Pi tool path is checked as a relative name; Pi itself decodes a lowercase `file://` URL into the path it names, so such a Pi tool path is not checked as that path. [Codex's hook input omits the `workdir` an `exec_command` call runs in](https://github.com/openai/codex/issues/33986), so relative paths in Codex Bash calls are checked against the session `cwd`.
 

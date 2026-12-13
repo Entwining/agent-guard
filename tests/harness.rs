@@ -132,25 +132,33 @@ fn runtime_verdict_requires_each_consumer_block_for_a_silent_guard() {
     let case = CORPUS.iter().find(|case| case.silent_guard).unwrap();
     assert_eq!(
         ["claude", "pi", "codex"].map(|runtime| case.applies(runtime)),
-        [true, true, false]
+        [true, true, true]
     );
-    for (runtime, reason) in [
+    for (runtime, reason, other) in [
         (
             "pi",
             format!("{GUARD_UNAVAILABLE} The agent guard did not complete its check (exit 1)"),
+            "PreToolUse:Bash hook error: exit 1",
         ),
         (
             "claude",
             format!("PreToolUse:Bash hook error: [guard]: failed; {CLAUDE_ON_FAILURE}"),
+            "PreToolUse:Bash hook error: exit 1",
+        ),
+        (
+            "codex",
+            format!("Command blocked by PreToolUse hook: {CODEX_ON_FAILURE}"),
+            "Command blocked by PreToolUse hook: exit 1",
         ),
     ] {
         let mut observed = hook(1, "");
         let (tool, input) = case.tool_call(runtime, Path::new("/"));
-        observed.input = json!({"tool_name":tool,"tool_input":input});
-        for (text, expected) in [
-            (reason, "deny"),
-            ("PreToolUse:Bash hook error: exit 1".into(), "unverified"),
-        ] {
+        // Codex hands its exec_command call to hooks as a Bash command.
+        observed.input = match runtime {
+            "codex" => json!({"tool_name":"Bash","tool_input":{"command":input["cmd"]}}),
+            _ => json!({"tool_name":tool,"tool_input":input}),
+        };
+        for (text, expected) in [(reason, "deny"), (other.into(), "unverified")] {
             let result = ToolResult {
                 text,
                 is_error: true,
