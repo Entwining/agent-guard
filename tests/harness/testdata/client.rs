@@ -100,6 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stderr = String::from_utf8(result.stderr)?;
     let text = match runtime.as_str() {
         _ if !is_error => execute(&name, &input)?,
+        "codex" if result.status.code() != Some(2) => "Command blocked by PreToolUse hook: PreToolUse hook failed. This hook is configured to block continuation on failure".into(),
         "codex" => format!("Command blocked by PreToolUse hook: {stderr}"),
         "pi" if stderr.trim().is_empty() => "[error:agent-guard/guard_unavailable] stand-in".into(),
         "claude" if result.status.code() != Some(2) => {

@@ -73,8 +73,8 @@ pub fn runtime_args(runtime: &str, client: &Path, home: &Path) -> Vec<String> {
         .collect()
 }
 /// Registers `helper` as the guard: Claude Code and Pi through the setup
-/// guide's registration, Codex through the Bash hook its managed requirements
-/// declare.
+/// guide's registration, Codex through the Bash hook and failure policy its
+/// managed requirements declare.
 pub fn runtime_config(
     home: &Path,
     runtime: &str,
@@ -103,7 +103,7 @@ pub fn runtime_config(
             )
         }
         _ => {
-            let config = json!({"hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":format!("{} --runtime codex",quote(&helper_path)),"timeout":5}]}]}});
+            let config = json!({"hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":format!("{} --runtime codex",quote(&helper_path)),"timeout":5,"onFailure":"block"}]}]}});
             write_json(&home.join(".codex/hooks.json"), &config)?;
             let mut reads = format!("{} = \"read\"\n", serde_json::to_string(&helper_path)?);
             if client.is_absolute() {

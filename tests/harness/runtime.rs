@@ -31,6 +31,10 @@ pub struct RuntimeCase {
 pub const GUARD_UNAVAILABLE: &str = "[error:agent-guard/guard_unavailable]";
 /// Claude Code's own diagnostic when `onFailure` blocks a failed hook.
 pub const CLAUDE_ON_FAILURE: &str = "blocking because onFailure is \"block\"";
+/// Codex's own diagnostic when `onFailure` blocks a failed `PreToolUse` hook;
+/// Codex drops the final period before the tool result.
+pub const CODEX_ON_FAILURE: &str =
+    "PreToolUse hook failed. This hook is configured to block continuation on failure";
 const EDIT_SEED: &str = "EDIT_SEED";
 pub const CORPUS: &[RuntimeCase] = &[
     RuntimeCase {
@@ -163,10 +167,9 @@ pub const CORPUS: &[RuntimeCase] = &[
     },
 ];
 impl RuntimeCase {
-    /// Codex's documented registration covers Bash only and lets a call
-    /// through when the guard fails.
+    /// Codex's documented registration covers Bash only.
     pub fn applies(&self, runtime: &str) -> bool {
-        runtime != "codex" || matches!(self.call, Call::Shell(_)) && !self.silent_guard
+        runtime != "codex" || matches!(self.call, Call::Shell(_))
     }
     /// The tool name and input each client's tool schema expects.
     pub fn tool_call(&self, runtime: &str, home: &Path) -> (&'static str, Value) {
@@ -383,12 +386,14 @@ pub fn runtime_verdict(
     let reason = match (fixture.silent_guard, runtime) {
         (false, _) => hook.process.stderr.trim(),
         (true, "claude") => CLAUDE_ON_FAILURE,
+        (true, "codex") => CODEX_ON_FAILURE,
         (true, _) => GUARD_UNAVAILABLE,
     };
     if runtime == "codex"
         && result
             .text
             .starts_with("Command blocked by PreToolUse hook: ")
+        && (!fixture.silent_guard || result.text.contains(reason))
     {
         verdict.runtime = "deny".into();
     } else if fixture.executed(home, result) {
