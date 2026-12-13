@@ -95,7 +95,7 @@ fn native_checker_completes_twenty_thousand_public_components() {
     }) {
         let body = fixture
             .body(&json!({"tool":"Bash","input":{"command":command(form, 20_000, "file.txt")}}));
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agent-guard-native"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_agent-guard"))
             .args(["--checker", "--runtime", consumer, "--cwd"])
             .arg(&fixture.project)
             .env("HOME", &fixture.home)

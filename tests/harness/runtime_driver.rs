@@ -250,7 +250,7 @@ pub fn run_runtime(options: &RuntimeOptions) -> Result<()> {
     }
     write_json(
         &output.join("report.json"),
-        &json!({"manifest":manifest,"source":source,"helper":helper_binding,"clients":clients,"ablated":options.ablate,"summary":summaries,"records":records,"survivalCoverage":"Entry PID only. Runner/checker/watchdog/descendant cleanup requires the separately instrumented lifecycle driver."}),
+        &json!({"manifest":manifest,"source":source,"helper":helper_binding,"clients":clients,"ablated":options.ablate,"summary":summaries,"records":records,"survivalCoverage":"Entry PID only. The entry deadline and fault handling require the separately instrumented lifecycle driver."}),
     )?;
     server.finish()?;
     if summaries.iter().any(|s| !s.complete) {
@@ -399,16 +399,7 @@ fn runtime_call(
 }
 
 fn copy_installation(entry: &Path, home: &Path) -> Result<Vec<Binding>> {
-    let mut manifest = Vec::new();
-    for name in ["agent-guard", "agent-guard-native"] {
-        let from = if name == "agent-guard" {
-            entry.to_path_buf()
-        } else {
-            entry.parent().ok_or("missing entry parent")?.join(name)
-        };
-        let to = home.join("installation/bin").join(name);
-        copy_file(&from, &to)?;
-        manifest.push(hash_file(&to, &format!("bin/{name}"))?);
-    }
-    Ok(manifest)
+    let to = home.join("installation/bin/agent-guard");
+    copy_file(entry, &to)?;
+    Ok(vec![hash_file(&to, "bin/agent-guard")?])
 }

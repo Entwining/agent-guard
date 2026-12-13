@@ -211,7 +211,7 @@ fn assert_native_dispatch(
         io::Write,
         process::{Command, Stdio},
     };
-    let mut command = Command::new(env!("CARGO_BIN_EXE_agent-guard-native"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agent-guard"));
     command
         .args(["--checker", "--runtime", consumer, "--cwd"])
         .arg(&fixture.project)

@@ -22,7 +22,7 @@ fn check(
     command: &str,
     config_home: Option<&Path>,
 ) -> (i32, String) {
-    let mut checker = Command::new(env!("CARGO_BIN_EXE_agent-guard-native"));
+    let mut checker = Command::new(env!("CARGO_BIN_EXE_agent-guard"));
     checker
         .args(["--checker", "--runtime", consumer, "--cwd"])
         .arg(&fixture.project)

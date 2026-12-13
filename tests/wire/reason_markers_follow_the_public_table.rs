@@ -179,7 +179,7 @@ fn setup_table_lists_exactly_the_markers_the_entry_emits() {
         .filter(|row| row["entry"] == true)
         .map(|row| (str_field(row, "id").into(), str_field(row, "class").into()))
         .collect();
-    for list in ["checker", "shell_entry", "pi_extension"] {
+    for list in ["checker", "entry", "pi_extension"] {
         for row in fixture[list].as_array().unwrap() {
             let id = str_field(row, "id");
             assert!(valid_id(id), "{id}");

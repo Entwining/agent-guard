@@ -42,7 +42,7 @@ fn native_limits_are_completed_refusals() {
     for consumer in ["claude", "codex", "pi"] {
         for mode in ["--checker", ""] {
             for (bytes, reason, status) in &cases {
-                let mut command = Command::new(env!("CARGO_BIN_EXE_agent-guard-native"));
+                let mut command = Command::new(env!("CARGO_BIN_EXE_agent-guard"));
                 if !mode.is_empty() {
                     command.arg(mode);
                 }
@@ -59,11 +59,7 @@ fn native_limits_are_completed_refusals() {
                 let output = child.wait_with_output().unwrap();
                 assert_eq!(
                     output.status.code(),
-                    Some(if mode.is_empty() && *status == 2 {
-                        3
-                    } else {
-                        *status
-                    }),
+                    Some(*status),
                     "{consumer} {mode} {reason}"
                 );
                 let text = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();

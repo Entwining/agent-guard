@@ -79,7 +79,7 @@ fn flags(runtime: bool) -> BTreeMap<&'static str, Flag> {
             (
                 "control",
                 "",
-                "negative control: drain, stderr-drain, failclosed, deadline, cleanup, dependency",
+                "negative control: failclosed, panic-report, deadline, dependency",
             ),
         ] {
             flags.insert(

@@ -28,7 +28,6 @@ pub fn run_lifecycle(options: &LifecycleOptions) -> Result<()> {
         copy_tree(&options.source.join(name), &build.join(name))?;
     }
     let original = fs::read_to_string(options.source.join("src/entry.rs"))?;
-    let entry = fs::read_to_string(options.source.join("bin/agent-guard"))?;
     let links = fs::read_to_string(options.source.join("src/filesystem/links.rs"))?;
     let cargo = look_path(&options.cargo)?;
     let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is required")?);
@@ -58,7 +57,7 @@ pub fn run_lifecycle(options: &LifecycleOptions) -> Result<()> {
         .open(output.join("results.jsonl"))?;
     let (mut count, mut failed) = (0, 0);
     for fault in faults {
-        let patch = inject_fault(&original, &entry, &links, fault, &options.control)?;
+        let patch = inject_fault(&original, &links, fault, &options.control)?;
         let binary = build_fault(
             &patch,
             &build,
@@ -68,12 +67,12 @@ pub fn run_lifecycle(options: &LifecycleOptions) -> Result<()> {
             &environment,
             fault,
         )?;
-        let binding = hash_file(&binary, "agent-guard-native")?;
-        if matches!(fault, "large-reason" | "large-stderr") {
-            verify_producer(&output, &binary, fault)?;
+        let binding = hash_file(&binary, "agent-guard")?;
+        if fault == "large-reason" {
+            verify_producer(&output, &binary)?;
         }
         for repeat in 0..3 {
-            let result = lifecycle_attempt(&output, &binary, &patch, fault, repeat)?;
+            let result = lifecycle_attempt(&output, &binary, fault, repeat)?;
             let problems = violations(fault, &result);
             count += 1;
             if !problems.is_empty() {
@@ -113,7 +112,7 @@ fn build_fault(
     fault: &str,
 ) -> Result<PathBuf> {
     for (name, text) in [
-        ("src/entry.rs", &patch.runner),
+        ("src/entry.rs", &patch.entry),
         ("src/entry/lifecycle_fixture.rs", &patch.fixture),
         ("src/filesystem/links.rs", &patch.links),
     ] {
@@ -128,7 +127,7 @@ fn build_fault(
             "--locked".into(),
             "--release".into(),
             "--bin".into(),
-            "agent-guard-native".into(),
+            "agent-guard".into(),
         ],
         &[],
         build,
@@ -143,11 +142,11 @@ fn build_fault(
         )
         .into());
     }
-    copy_file(&target.join("release/agent-guard-native"), &binary)?;
+    copy_file(&target.join("release/agent-guard"), &binary)?;
     Ok(binary)
 }
 
-fn verify_producer(output: &Path, binary: &Path, fault: &str) -> Result<()> {
+fn verify_producer(output: &Path, binary: &Path) -> Result<()> {
     let home = temporary(output, "producer-control-")?;
     let producer = run(
         &[binary.to_string_lossy().into(), "--checker".into()],
@@ -159,15 +158,10 @@ fn verify_producer(output: &Path, binary: &Path, fault: &str) -> Result<()> {
         ],
         Duration::from_secs(8),
     )?;
-    let payload = if fault == "large-stderr" {
-        &producer.stderr
-    } else {
-        &producer.stdout
-    };
     let written = fs::read_to_string(home.join("producer-bytes"))?;
-    write_json(&output.join(format!("{fault}-producer.json")), &producer)?;
+    write_json(&output.join("large-reason-producer.json"), &producer)?;
     if producer.status != 2
-        || payload != &format!("{}\n", "x".repeat(131072))
+        || producer.stderr != format!("{}\n", "x".repeat(131072))
         || written != "131073"
     {
         return Err("independent producer control failed".into());
@@ -178,15 +172,13 @@ fn verify_producer(output: &Path, binary: &Path, fault: &str) -> Result<()> {
 fn lifecycle_attempt(
     output: &Path,
     binary: &Path,
-    patch: &FaultPatch,
     fault: &str,
     repeat: usize,
 ) -> Result<LifecycleResult> {
     let home = temporary(output, &format!("{fault}-{repeat}-"))?;
     let bin = home.join("package/bin");
     create_private_dirs(&bin)?;
-    copy_file(binary, &bin.join("agent-guard-native"))?;
-    write_file(&bin.join("agent-guard"), patch.entry.as_bytes(), 0o700)?;
+    copy_file(binary, &bin.join("agent-guard"))?;
     let body: &[u8] = if fault == "dependency-failure" {
         br#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#
     } else {

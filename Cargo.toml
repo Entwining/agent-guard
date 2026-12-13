@@ -8,7 +8,7 @@ license = "MIT"
 
 # Binary behavior is covered by integration tests; enable a target's tests before adding unit tests to it.
 [[bin]]
-name = "agent-guard-native"
+name = "agent-guard"
 path = "src/main.rs"
 test = false
 

@@ -320,7 +320,6 @@ fn lifecycle_rejects_panic_and_partial_output_leaks() {
             "",
             "thread 'main' panicked at fixture.rs:1",
             "stack backtrace:",
-            "PARTIAL_RESULT_CANARY",
         ] {
             let result = LifecycleResult {
                 process: ProcessResult {
@@ -328,20 +327,17 @@ fn lifecycle_rejects_panic_and_partial_output_leaks() {
                     stderr: format!(
                         "[error:agent-guard/checker_incomplete] The agent guard could not complete its check (guard failed), so this call is blocked.\n{trace}"
                     ),
+                    pid: 100,
                     ..ProcessResult::default()
                 },
-                processes: vec![ProcessRecord {
-                    role: "runner".into(),
-                    pid: 100,
-                    pgid: 100,
-                }],
+                processes: vec![ProcessRecord { pid: 100 }],
                 ..LifecycleResult::default()
             };
             let violations = violations(fault, &result);
             assert_eq!(
                 violations
                     .iter()
-                    .any(|p| p.contains("checker panic leaked")),
+                    .any(|p| p.contains("leaked partial output")),
                 !trace.is_empty()
             );
             if trace.is_empty() {

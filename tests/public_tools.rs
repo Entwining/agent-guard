@@ -41,10 +41,6 @@ fn package(root: &Path, fault: &str) -> PathBuf {
     let bin = root.join("package/bin");
     fs::create_dir_all(&bin).unwrap();
     fs::write(root.join("package/VERSION"), "0.0.0\n").unwrap();
-    write_executable(
-        &bin.join("agent-guard-native"),
-        b"#!/bin/sh\nprintf 'agent-guard 0.0.0\\n'\n",
-    );
     let entry = bin.join("agent-guard");
     let fixture = Path::new(env!("CARGO_BIN_EXE_agent-guard-public-tool-fixture"));
     write_executable(

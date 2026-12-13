@@ -31,12 +31,6 @@ fn fixtures(home: &Path, guard: &[u8]) -> (PathBuf, PathBuf) {
     fs::create_dir_all(&package).unwrap();
     let entry = package.join("agent-guard");
     write_file(&entry, guard, 0o700).unwrap();
-    write_file(
-        &package.join("agent-guard-native"),
-        b"synthetic binding only",
-        0o700,
-    )
-    .unwrap();
     (bin, entry)
 }
 fn driver(
@@ -187,25 +181,12 @@ fn assert_runtime_records(report: &Value, ablate: bool) {
 
 fn assert_package_bindings(report: &Value, entry: &Path) {
     let bindings: Vec<Binding> = serde_json::from_value(report["manifest"].clone()).unwrap();
-    assert_eq!(bindings.len(), 2);
-    let mut names = BTreeSet::new();
-    for binding in bindings {
-        assert!(names.insert(binding.path.clone()));
-        let expected = hash_file(
-            &entry
-                .parent()
-                .unwrap()
-                .join(Path::new(&binding.path).file_name().unwrap()),
-            &binding.path,
-        )
-        .unwrap();
-        assert_eq!(
-            (binding.sha256, binding.mode),
-            (expected.sha256, expected.mode)
-        );
-    }
+    let expected = hash_file(entry, "bin/agent-guard").unwrap();
     assert_eq!(
-        names,
-        BTreeSet::from(["bin/agent-guard".into(), "bin/agent-guard-native".into()])
+        bindings
+            .into_iter()
+            .map(|binding| (binding.path, binding.sha256, binding.mode))
+            .collect::<Vec<_>>(),
+        [(expected.path, expected.sha256, expected.mode)]
     );
 }
