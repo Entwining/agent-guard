@@ -74,6 +74,8 @@ pub mod precommand_wrappers_reach_the_actual_program;
 pub mod process_names_and_perl_argv_preserve_roles;
 #[path = "support/batch6.rs"]
 pub mod program_contract;
+#[path = "targets/ps_prints_environments_only_with_its_environment_options.rs"]
+pub mod ps_prints_environments_only_with_its_environment_options;
 #[path = "targets/quoted_pattern_regions_keep_local_expansion.rs"]
 pub mod quoted_pattern_regions_keep_local_expansion;
 #[path = "targets/shell.rs"]

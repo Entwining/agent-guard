@@ -1,0 +1,10 @@
+{"rows":[
+{"id":"option-cluster-ending-in-e","partition":"environment","input":{"command":"ps -axE"},"expected":"D","wire_text":["[policy:agent-guard/process_environment]","`ps -axo pid,command`"]},
+{"id":"after-a-value-option","partition":"environment","input":{"command":"ps -axo pid,command -E"},"expected":"D","wire_text":"[policy:agent-guard/process_environment]"},
+{"id":"forwarded-by-perl-exec","partition":"environment","input":{"command":"perl -e 'alarm 10; exec @ARGV' ps -axE"},"expected":"D","wire_text":"[policy:agent-guard/process_environment]"},
+{"id":"dashless-e","partition":"environment","input":{"command":"ps auxe"},"expected":"D","wire_text":"[policy:agent-guard/process_environment]"},
+{"id":"dashless-first-word-makes-later-e-legacy","partition":"environment","input":{"command":"ps ax -e"},"expected":"D","wire_text":"[policy:agent-guard/process_environment]"},
+{"id":"dashless-aux","partition":"listing","input":{"command":"ps aux"},"expected":"UC"},
+{"id":"every-process-with-columns","partition":"listing","input":{"command":"ps -eo pid,args"},"expected":"UC"},
+{"id":"search-option-in-next-stage","partition":"listing","input":{"command":"ps aux | grep -E 'node|python'"},"expected":"UC"}
+]}
