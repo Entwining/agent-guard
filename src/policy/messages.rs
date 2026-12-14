@@ -8,6 +8,7 @@ const FILE: &str = "This reads a credential or environment file. If a client the
 const STORE: &str = "This reads a directory that holds a client's credential store, such as `~/.config/gh`. List the directory with `ls` and name the subdirectories or files you need, such as `~/.config/nvim`, or restrict a search to file names that select no credential file, such as `-g '*.lua'`, `--include='*.lua'` or a Grep `glob` of `*.lua`. A broader filter such as `*.json` still selects a store file such as `auth.json`, and an exclusion such as `-g '!auth.json'` does not narrow the search. If none of these yields what is needed, ask the user to inspect the store and share only the fact needed.";
 const HIDDEN_SEARCH: &str = "This recursive search walks a credential directory, where keys and tokens can have any name, so name filters do not make it safe. Search a project path outside that directory, list the directory with `ls`, or read a non-secret file in it by name, such as `~/.gnupg/gpg.conf`.";
 const DUMP: &str = "This dumps environment or shell variables, including secrets. List variable names without values with `compgen -e` in Bash, or name the non-sensitive variable needed and read only that variable.";
+const PROCESS_ENVIRONMENT: &str = "This prints the environment of processes, which can hold secrets that a launcher such as `mk run` passes to the program it starts. List processes without `-E` or the dashless `e`, as in `ps aux` or `ps -axo pid,command`.";
 const VARIABLE: &str = "This prints the value of a credential variable. Ask the user for the specific non-sensitive fact needed, or let the authorized client consume the credential without printing it.";
 pub(super) const TOKEN: &str = "This prints a Git hosting token. Use auth status without token-display flags; if authentication needs repair, ask the user to update the credential in their terminal.";
 const KEYCHAIN: &str = "This extracts a password, key or other secret from the macOS Keychain. Run the client that needs it and let that client read the Keychain itself. To check that an item exists without printing its secret, look up a password with `security find-generic-password` or `find-internet-password` without `-w` or `-g`, a certificate with `security find-certificate`, or an identity with `security find-identity`.";
@@ -32,6 +33,7 @@ impl DenialRule {
             Self::Store => STORE,
             Self::HiddenSearch => HIDDEN_SEARCH,
             Self::Dump => DUMP,
+            Self::ProcessEnvironment => PROCESS_ENVIRONMENT,
             Self::Variable => VARIABLE,
             Self::Token => TOKEN,
             Self::Keychain => KEYCHAIN,

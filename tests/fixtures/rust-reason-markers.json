@@ -8,6 +8,7 @@
     {"class": "policy", "kind": "Store", "id": "credential_store", "entry": true},
     {"class": "policy", "kind": "HiddenSearch", "id": "hidden_search", "entry": true},
     {"class": "policy", "kind": "Dump", "id": "variable_dump", "entry": true},
+    {"class": "policy", "kind": "ProcessEnvironment", "id": "process_environment", "entry": true},
     {"class": "policy", "kind": "Variable", "id": "credential_variable", "entry": true},
     {"class": "policy", "kind": "Token", "id": "git_hosting_token", "entry": true},
     {"class": "policy", "kind": "Keychain", "id": "keychain", "entry": true},

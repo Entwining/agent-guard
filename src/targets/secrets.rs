@@ -1,5 +1,29 @@
 use super::{Effects, secret_name};
-use crate::record::Word;
+use crate::options::{Grammar, Syntax};
+use crate::record::{Effect::Name, Word};
+
+/// macOS `ps` options, from the getopt string the installed binary carries.
+const PS: Grammar = Grammar {
+    syntax: Syntax::Getopt,
+    short: "aACcdeEfhjLlMmrSTvwx",
+    flags: "",
+    values: &[("-g -G -O -o -p -t -U -u", Name)],
+    attached: &[],
+    stops: true,
+    complete: true,
+};
+
+/// macOS `ps` options in legacy mode, where `-e` prints the environment as
+/// `-E` does and `-g` and `-u` take no value.
+const PS_LEGACY: Grammar = Grammar {
+    syntax: Syntax::Getopt,
+    short: "aACcdeEghjLlMmrSTuvwx",
+    flags: "",
+    values: &[("-G -O -o -p -t -U", Name)],
+    attached: &[],
+    stops: true,
+    complete: true,
+};
 
 pub(super) fn infer(program: &str, args: &[Word], effects: &mut Effects) {
     // Without the program's grammar an option before or between the
@@ -8,6 +32,7 @@ pub(super) fn infer(program: &str, args: &[Word], effects: &mut Effects) {
     for (operands, last_kept) in operand_readings(args) {
         prints_secret(program, args, &operands, last_kept, effects);
     }
+    effects.process_environment = program == "ps" && ps_prints_environment(args);
     let arg = |index| args.get(index).map_or("", Word::as_str);
     // curl and docker declare their standard-input values in their own
     // adapters.
@@ -22,6 +47,32 @@ pub(super) fn infer(program: &str, args: &[Word], effects: &mut Effects) {
         "mk" => arg(0) != "run" && args.iter().any(|arg| arg == "--stdin"),
         _ => false,
     };
+}
+
+/// Whether macOS `ps` prints the environment of the processes it lists. As
+/// in BSD `ps`, a first argument without a dash, as in `ps aux`, is read as
+/// options with a dash added and puts the whole command line in legacy
+/// mode.
+fn ps_prints_environment(args: &[Word]) -> bool {
+    let Some(first) = args.first() else {
+        return false;
+    };
+    let prefix = first.known_prefix();
+    if prefix.is_empty() || prefix.starts_with('-') {
+        return crate::options::bind(args, &PS).has("-E");
+    }
+    // A first word with runtime text may hold any options, so only the words
+    // after it are read.
+    let binding = match first.exact() {
+        Some(text) => {
+            let words: Vec<Word> = std::iter::once(Word::literal(format!("-{text}")))
+                .chain(args[1..].iter().cloned())
+                .collect();
+            crate::options::bind(&words, &PS_LEGACY)
+        }
+        None => crate::options::bind(&args[1..], &PS_LEGACY),
+    };
+    binding.has("-E") || binding.has("-e")
 }
 
 /// The words of `args` that are not options, read with every option a flag

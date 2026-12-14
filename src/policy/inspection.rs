@@ -301,6 +301,49 @@ impl Inspection<'_> {
             trigger: program,
         });
     }
+    /// Denies a program whose own output can print a secret.
+    fn secret_output(&mut self, effects: &targets::Effects, program: impl Fn() -> Option<String>) {
+        if effects.token {
+            self.effect(EffectRecord::HostingToken);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: TOKEN.into(),
+                rule: DenialRule::Token,
+                trigger: program(),
+            });
+        }
+        if effects.keychain {
+            self.effect(EffectRecord::Keychain);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: "extract a password from the macOS Keychain; run the authorized client that consumes it without printing it".into(),
+                rule: DenialRule::Keychain,
+                trigger: program(),
+            });
+        }
+        if effects.stored_secret {
+            self.effect(EffectRecord::StoredSecret);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: SECRET_PRINT.into(),
+                rule: DenialRule::StoredSecret,
+                trigger: program(),
+            });
+        }
+        if effects.process_environment {
+            self.effect(EffectRecord::EnvironmentDump);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: "print process environments".into(),
+                rule: DenialRule::ProcessEnvironment,
+                trigger: program(),
+            });
+        }
+        if effects.trace {
+            self.effect(EffectRecord::NetworkTrace);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: "curl trace with a credential input".into(),
+                rule: DenialRule::Trace,
+                trigger: program(),
+            });
+        }
+    }
     fn inspect_command(
         &mut self,
         command_index: usize,
@@ -309,9 +352,9 @@ impl Inspection<'_> {
         depth: usize,
     ) -> Result<(), CheckError> {
         let cwd = &command.cwd;
-        let effects = targets::infer(command, &command.shell_cwd, self.context.host());
+        let mut effects = targets::infer(command, &command.shell_cwd, self.context.host());
         self.pipeline_content(command, &effects, pipes);
-        for value in effects.gaps {
+        for value in std::mem::take(&mut effects.gaps) {
             self.gap(value);
         }
         let program = || program_name(command);
@@ -349,38 +392,7 @@ impl Inspection<'_> {
                 _ => self.credential_variable(program()),
             }
         }
-        if effects.token {
-            self.effect(EffectRecord::HostingToken);
-            self.denial.get_or_insert_with(|| Reason {
-                effect: TOKEN.into(),
-                rule: DenialRule::Token,
-                trigger: program(),
-            });
-        }
-        if effects.keychain {
-            self.effect(EffectRecord::Keychain);
-            self.denial.get_or_insert_with(|| Reason {
-                effect: "extract a password from the macOS Keychain; run the authorized client that consumes it without printing it".into(),
-                rule: DenialRule::Keychain,
-                trigger: program(),
-            });
-        }
-        if effects.stored_secret {
-            self.effect(EffectRecord::StoredSecret);
-            self.denial.get_or_insert_with(|| Reason {
-                effect: SECRET_PRINT.into(),
-                rule: DenialRule::StoredSecret,
-                trigger: program(),
-            });
-        }
-        if effects.trace {
-            self.effect(EffectRecord::NetworkTrace);
-            self.denial.get_or_insert_with(|| Reason {
-                effect: "curl trace with a credential input".into(),
-                rule: DenialRule::Trace,
-                trigger: program(),
-            });
-        }
+        self.secret_output(&effects, program);
         // Advice has shared public wording and cannot override protection.
         for (applies, advice) in [
             (effects.replace_advice, Advice::RgReplace),

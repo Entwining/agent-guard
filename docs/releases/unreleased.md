@@ -1,0 +1,3 @@
+# Unreleased
+
+`ps` calls that print the environment of the processes they list are now refused with the new `process_environment` reason: `-E` anywhere among the options, as in `ps -axE` or `/bin/ps -E -p 123`, and `e` when the first argument has no dash, as in `ps auxe`, which macOS `ps` reads in legacy mode. Those environments can hold secrets that a launcher such as `mk run` passes to the program it starts. Listings without them, such as `ps aux`, `ps -eo pid,args` and `ps -axo pid,command`, are permitted as before, and the refusal names them as the alternative. If you index guard refusals by reason, add `process_environment`; the [setup guide](https://github.com/Entwining/agent-guard/blob/main/docs/setup.md#reason-markers) lists it.
