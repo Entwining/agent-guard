@@ -393,6 +393,14 @@ impl Inspection<'_> {
             }
         }
         self.secret_output(&effects, program);
+        if effects.bare_stash_restore {
+            self.effect(EffectRecord::BareStashRestore);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: "restore the top entry of the shared Git stash list".into(),
+                rule: DenialRule::BareStashRestore,
+                trigger: program(),
+            });
+        }
         // Advice has shared public wording and cannot override protection.
         for (applies, advice) in [
             (effects.replace_advice, Advice::RgReplace),

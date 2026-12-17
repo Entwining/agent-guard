@@ -49,6 +49,7 @@ pub enum EffectRecord {
     },
     BroadRoot,
     DeclarationChange,
+    BareStashRestore,
     EnvironmentDump,
     CredentialVariable,
     HostingToken,
@@ -135,6 +136,7 @@ pub struct Reason {
 pub enum DenialRule {
     ResourceChange,
     Declaration,
+    BareStashRestore,
     AppData,
     Broad,
     File,
@@ -161,6 +163,7 @@ impl DenialRule {
         match self {
             Self::ResourceChange => "resource_change",
             Self::Declaration => "declaration_change",
+            Self::BareStashRestore => "bare_stash_restore",
             Self::AppData => "app_data",
             Self::Broad => "broad_scan",
             Self::File => "credential_file",

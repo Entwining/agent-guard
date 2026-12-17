@@ -101,7 +101,7 @@ fn infer_subcommand(
             effects.targets.push(target);
         }
     };
-    let binding = crate::options::bind(&args[index..], subcommand_options(sub.as_str()));
+    let binding = bind_subcommand(sub, &args[index..], effects);
     // A history whose pathspecs only select the commits it lists prints
     // what it examined.
     let history = sub == "log" && shown && prints_history(&args[index..], &binding);
@@ -165,6 +165,28 @@ fn infer_subcommand(
             None => add(arg, arg, effect, walk, effects),
         }
     }
+}
+
+fn bind_subcommand(sub: &Word, args: &[Word], effects: &mut Effects) -> crate::options::Binding {
+    if sub.exact() == Some("stash")
+        && matches!(args.first().and_then(Word::exact), Some("pop" | "apply"))
+    {
+        // Conflict labels on apply take values. Only a second operand after
+        // the action names a stash entry.
+        const RESTORE: Grammar = Grammar {
+            short: "h",
+            flags: "--help",
+            ..Grammar::partial(
+                Syntax::Getopt,
+                &[("--label-ours --label-theirs --label-base", Name)],
+            )
+        };
+        let binding = crate::options::bind(args, &RESTORE);
+        effects.bare_stash_restore |=
+            binding.operands == [0] && !binding.has("-h") && !binding.has("--help");
+        return binding;
+    }
+    crate::options::bind(args, subcommand_options(sub.as_str()))
 }
 
 /// The `git log` options that print commit metadata and nothing derived from

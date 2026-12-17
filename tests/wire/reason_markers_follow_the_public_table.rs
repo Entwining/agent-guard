@@ -32,7 +32,7 @@ fn evaluation(outcome: Outcome) -> Result<Evaluation, CheckError> {
 fn blocking_results() -> Vec<(&'static str, &'static str, Result<Evaluation, CheckError>)> {
     use CheckErrorKind as E;
     use DenialRule as D;
-    let rules = every_variant!(D: ResourceChange, Declaration, AppData, Broad, File, Store,
+    let rules = every_variant!(D: ResourceChange, Declaration, BareStashRestore, AppData, Broad, File, Store,
         HiddenSearch, Dump, ProcessEnvironment, Variable, Token, Keychain, StoredSecret, Trace,
         Upload, Ssh, SshWrite, GrepSsh);
     let refusals = every_variant!(Refusal: InputByteLimit, NestingLimit, AbsoluteCwdRequired,

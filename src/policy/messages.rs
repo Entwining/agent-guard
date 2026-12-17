@@ -27,6 +27,9 @@ impl DenialRule {
                 "This relocates protected credential, environment or SSH content to an unprotected name. Keep both names protected, use a non-sensitive source, or ask the user to perform the change in their own terminal and share only the non-sensitive result."
             }
             Self::Declaration => DECLARATION,
+            Self::BareStashRestore => {
+                "All worktrees and sessions in this repository share one stash list. After a failed or empty save, a bare `git stash pop` or `git stash apply` can restore another session's entry. Use `git worktree add --detach <dir> HEAD` to test HEAD, or name your entry from `git stash list`."
+            }
             Self::AppData => APPDATA,
             Self::Broad => BROAD,
             Self::File => FILE,

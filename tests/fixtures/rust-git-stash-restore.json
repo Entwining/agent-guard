@@ -1,0 +1,15 @@
+{"rows":[
+{"id":"bare-pop","partition":"implicit","input":{"command":"git stash pop"},"expected":"D","wire_text":["[policy:agent-guard/bare_stash_restore]","share one stash list","git worktree add --detach <dir> HEAD","git stash list","Triggered by `git`."]},
+{"id":"bare-apply","partition":"implicit","input":{"command":"git stash apply"},"expected":"D","wire_text":"[policy:agent-guard/bare_stash_restore]"},
+{"id":"redirect-is-not-an-entry","partition":"implicit","input":{"command":"git stash pop -q 2>/dev/null # restore"},"expected":"D","wire_text":"bare_stash_restore"},
+{"id":"worktree-and-flags","partition":"implicit","input":{"command":"git -C ../other stash apply --index -q"},"expected":"D","wire_text":"bare_stash_restore"},
+{"id":"save-and-test","partition":"implicit","input":{"command":"git stash push && make test; git stash pop"},"expected":"D","wire_text":"bare_stash_restore"},
+{"id":"label-is-not-an-entry","partition":"implicit","input":{"command":"git stash apply --label-ours main --quiet"},"expected":"D","wire_text":"bare_stash_restore"},
+{"id":"forwarded-by-perl-exec","partition":"implicit","input":{"command":"perl -e 'alarm 10; exec @ARGV' git stash pop"},"expected":"D","wire_text":"bare_stash_restore"},
+{"id":"explicit-reflog","partition":"permitted","input":{"command":"git stash pop stash@{1}"},"expected":"N"},
+{"id":"explicit-index","partition":"permitted","input":{"command":"git -C ../other stash apply --index 1"},"expected":"N"},
+{"id":"explicit-top","partition":"permitted","input":{"command":"git stash apply --label-base orig -- 'stash@{0}'"},"expected":"N"},
+{"id":"other-stash-actions","partition":"permitted","input":{"command":"git stash push -m pop && git stash list"},"expected":"N"},
+{"id":"help","partition":"permitted","input":{"command":"git stash pop -h"},"expected":"N"},
+{"id":"quoted-command","partition":"permitted","input":{"command":"echo 'git stash pop'"},"expected":"N"}
+]}

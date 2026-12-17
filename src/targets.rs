@@ -31,6 +31,7 @@ pub struct Effects {
     pub inline: bool,
     pub dump: bool,
     pub process_environment: bool,
+    pub bare_stash_restore: bool,
     /// The program writes a credential variable's value to its output.
     pub variable: bool,
     /// The program writes that value only to its standard output.
