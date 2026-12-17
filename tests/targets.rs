@@ -38,6 +38,8 @@ pub mod git_metadata_names_no_file_contents;
 pub mod git_owns_quoted_pathspec_globs;
 #[path = "targets/git_pathspec_magic_names_its_path.rs"]
 pub mod git_pathspec_magic_names_its_path;
+#[path = "targets/git_stash_restore_requires_an_entry.rs"]
+pub mod git_stash_restore_requires_an_entry;
 #[path = "targets/glab_token_keys_and_config_file_are_credentials.rs"]
 pub mod glab_token_keys_and_config_file_are_credentials;
 #[path = "targets/global_option_values_never_consume_an_option.rs"]

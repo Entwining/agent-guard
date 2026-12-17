@@ -55,6 +55,7 @@ fn merge_effects(effects: &mut Effects, result: Effects) {
     effects.inline |= result.inline;
     effects.dump |= result.dump;
     effects.process_environment |= result.process_environment;
+    effects.bare_stash_restore |= result.bare_stash_restore;
     effects.variable |= result.variable;
     effects.token |= result.token;
     effects.keychain |= result.keychain;
