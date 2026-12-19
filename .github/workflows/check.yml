@@ -33,13 +33,13 @@ jobs:
         with:
           workspaces: ". -> ../cargo-target"
       - name: Install cargo-nextest, cargo-deny and cargo-about
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         # Each tool installs the newest release on its minor line that this action release lists, with its checksum.
         env:
           # renovate: datasource=crate depName=cargo-nextest
           CARGO_NEXTEST_VERSION: "0.9"
           # renovate: datasource=crate depName=cargo-deny
-          CARGO_DENY_VERSION: "0.20"
+          CARGO_DENY_VERSION: "0.22"
           # renovate: datasource=crate depName=cargo-about
           CARGO_ABOUT_VERSION: "0.9"
         with:
