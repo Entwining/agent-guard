@@ -8,7 +8,7 @@ This guide covers installation, verification and removal. Register `agent-guard`
 - Homebrew for installation.
 - Permission to edit the configuration for the runtime you choose. Codex's managed configuration uses the system `/etc/codex/requirements.toml` and may require an administrator.
 
-The Homebrew executable is `/opt/homebrew/bin/agent-guard`. The examples below use that path; replace it if your Homebrew prefix differs.
+The examples use `/opt/homebrew/opt/agent-guard/bin/agent-guard` because Homebrew keeps the previous version available through `opt` while `brew upgrade` installs the new one. Adjust the prefix if you installed Homebrew elsewhere.
 
 ## Install
 
@@ -19,10 +19,12 @@ Install from tagged GitHub source through the Entwining tap:
 ```sh
 brew tap entwining/tap
 brew install entwining/tap/agent-guard
-/opt/homebrew/bin/agent-guard --version
+/opt/homebrew/opt/agent-guard/bin/agent-guard --version
 ```
 
 ## Upgrade
+
+If your hooks use `/opt/homebrew/bin/agent-guard`, switch them to `/opt/homebrew/opt/agent-guard/bin/agent-guard` before upgrading. For [Codex](#register-codex), update `managed_dir` and `command` together.
 
 Homebrew clears the old trust when it redirects `loophubs/tap` to `entwining/tap`. Trusting the new canonical formula allows Homebrew to execute its Ruby code with your user privileges; review the [formula](https://github.com/Entwining/homebrew-tap/blob/main/Formula/agent-guard.rb) before granting that trust.
 
@@ -45,7 +47,7 @@ Merge the following [Claude Code `PreToolUse` hook](https://code.claude.com/docs
   "hooks": {
     "PreToolUse": [{
       "matcher": "Bash|Read|Edit|Write|Grep",
-      "hooks": [{ "type": "command", "command": "/opt/homebrew/bin/agent-guard --runtime claude", "timeout": 5, "onFailure": "block" }]
+      "hooks": [{ "type": "command", "command": "/opt/homebrew/opt/agent-guard/bin/agent-guard --runtime claude", "timeout": 5, "onFailure": "block" }]
     }]
   }
 }
@@ -62,14 +64,14 @@ Use a [managed `PreToolUse` hook](https://learn.chatgpt.com/docs/hooks) in macOS
 hooks = true
 
 [hooks]
-managed_dir = "/opt/homebrew/bin"
+managed_dir = "/opt/homebrew/opt/agent-guard/bin"
 
 [[hooks.PreToolUse]]
 matcher = "^Bash$"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = "/opt/homebrew/bin/agent-guard --runtime codex"
+command = "/opt/homebrew/opt/agent-guard/bin/agent-guard --runtime codex"
 timeout = 5
 onFailure = "block"
 ```
@@ -84,7 +86,7 @@ Create the [Pi `tool_call` extension](https://github.com/earendil-works/pi/blob/
 import { spawnSync } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const guard = "/opt/homebrew/bin/agent-guard";
+const guard = "/opt/homebrew/opt/agent-guard/bin/agent-guard";
 
 export default function (pi: ExtensionAPI) {
   pi.on("tool_call", (event, ctx) => {
@@ -139,8 +141,8 @@ An agent may read the declaration but not create or change it: creating, writing
 Check the installed version and an allowed synthetic event:
 
 ```sh
-/opt/homebrew/bin/agent-guard --version
-printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | /opt/homebrew/bin/agent-guard --runtime codex
+/opt/homebrew/opt/agent-guard/bin/agent-guard --version
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | /opt/homebrew/opt/agent-guard/bin/agent-guard --runtime codex
 ```
 
 The event is checked, not executed. Require exit code `0` and no output for this event. This smoke check does not show that a runtime loaded its hook. Inspect the runtime's hook listing and confirm registration separately.
