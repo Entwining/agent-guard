@@ -17,10 +17,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.decide.outputs.linux }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Compare the merge commit with its first parent, the pull request base.
+          fetch-depth: 2
+      - name: Check whether the pull request needs macOS
+        id: decide
+        run: |
+          # Count both paths when a file moves into docs/.
+          changed=$(git diff --name-only --no-renames HEAD^ HEAD)
+          linux=true
+          while IFS= read -r path; do
+            if [[ ! $path =~ ^(docs/|[^/]+\.md$|VERSION$|\.agents/skills/release/SKILL\.md$) ]]; then
+              linux=false
+              break
+            fi
+          done <<< "$changed"
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+
   check:
-    # The queue repeats a check that passed on macOS, now combined with the latest main. It uses Linux because GitHub
-    # cancels a macOS job that gets no machine, which would drop the pull request from the queue.
-    runs-on: ${{ github.event_name == 'merge_group' && 'ubuntu-24.04-arm' || 'macos-26' }}
+    needs: changes
+    # GitHub counts a skipped required check as passed. Run even if changes failed or was skipped,
+    # but let a new push cancel the superseded run.
+    if: ${{ !cancelled() }}
+    # The queue repeats a check that already passed, now combined with the latest main. It uses Linux
+    # because GitHub cancels a macOS job that gets no machine, dropping the pull request from the queue.
+    # Pull requests use Linux only for documentation, version or release instruction changes.
+    runs-on: >-
+      ${{ (github.event_name == 'merge_group' ||
+          (needs.changes.result == 'success' && needs.changes.outputs.linux == 'true'))
+          && 'ubuntu-24.04-arm' || 'macos-26' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +67,7 @@ jobs:
         # It sits beside the checkout because the cache step only accepts a target relative to the workspace.
         run: echo "CARGO_TARGET_DIR=${GITHUB_WORKSPACE%/*}/cargo-target" >> "$GITHUB_ENV"
       - name: Cache dependency builds
-        # Nothing could restore a cache saved from a queue branch.
+        # Only macOS runs restore the dependency cache from main.
         if: runner.os == 'macOS'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
