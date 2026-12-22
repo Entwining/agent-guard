@@ -277,6 +277,10 @@ fn timeout_reaps_group_and_inherited_pipes_are_bounded() {
     fs::remove_dir_all(home).unwrap();
 }
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "needs the EPERM macOS returns for a group of unreaped exits"
+)]
 fn kill_group_ends_a_group_of_unreaped_exits_by_reaping_and_keeps_a_lasting_refusal() {
     let mut child = Command::new("/usr/bin/true")
         .process_group(0)

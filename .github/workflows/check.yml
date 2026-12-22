@@ -1,11 +1,13 @@
 name: Check
 
 on:
-  push:
-    branches: [main]
   pull_request:
   merge_group:
-  workflow_call:
+  # The queue already checked the commit that lands. This run only saves the dependency cache that pull requests
+  # restore from main, so it runs when the cache key changes.
+  push:
+    branches: [main]
+    paths: [Cargo.toml, Cargo.lock, rust-toolchain.toml]
 
 permissions:
   contents: read
@@ -16,7 +18,9 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-26
+    # The queue repeats a check that passed on macOS, now combined with the latest main. It uses Linux because GitHub
+    # cancels a macOS job that gets no machine, which would drop the pull request from the queue.
+    runs-on: ${{ github.event_name == 'merge_group' && 'ubuntu-24.04-arm' || 'macos-26' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,6 +33,8 @@ jobs:
         # It sits beside the checkout because the cache step only accepts a target relative to the workspace.
         run: echo "CARGO_TARGET_DIR=${GITHUB_WORKSPACE%/*}/cargo-target" >> "$GITHUB_ENV"
       - name: Cache dependency builds
+        # Nothing could restore a cache saved from a queue branch.
+        if: runner.os == 'macOS'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ". -> ../cargo-target"
@@ -45,6 +51,10 @@ jobs:
         with:
           tool: cargo-nextest@${{ env.CARGO_NEXTEST_VERSION }},cargo-deny@${{ env.CARGO_DENY_VERSION }},cargo-about@${{ env.CARGO_ABOUT_VERSION }}
           fallback: none
+      - name: Provide an empty firmlink catalog
+        # The guard blocks every call when it cannot read this macOS file.
+        if: runner.os == 'Linux'
+        run: sudo touch /usr/share/firmlinks
       - name: Check the implementation and development tools
         # cargo-deny fetches the RustSec advisory database; this check requires network access.
         run: make check
@@ -53,7 +63,6 @@ jobs:
       - name: Build and verify the Rust package
         # The build fetches every target's crates to render the license notices; it requires network access.
         run: |
-          test "$(uname -m)" = arm64
           make build OUT="$RUNNER_TEMP/package"
           test "$("$RUNNER_TEMP/package/bin/agent-guard" --version)" = "agent-guard $(cat VERSION)"
           cargo run --locked --bin agent-guard-verify -- "$RUNNER_TEMP/package/bin/agent-guard"

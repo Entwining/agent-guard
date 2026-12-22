@@ -2,6 +2,10 @@ use crate::support;
 use agent_guard_rust::filesystem::{DiskProbe, Probe};
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "needs the errno macOS returns for an overlong path"
+)]
 fn disk_readlink_errno_partitions_match_go() {
     let mut probe = DiskProbe;
     let fixture = support::Fixture::new();

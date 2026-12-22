@@ -14,6 +14,8 @@ cargo install --locked --features cli cargo-about
 
 The install step of the [check workflow](../.github/workflows/check.yml) prints the versions CI uses; install those with `--version` when a local result differs from CI. `cargo deny` fetches the RustSec advisory database, so `make check` needs network access.
 
+CI runs `check` on macOS for a pull request and on Linux in the merge queue. Tests that need macOS behavior are ignored on Linux, and every other test there needs `/usr/share/firmlinks` to exist; an empty file is enough.
+
 ## Development checks
 
 Keep build outputs and evidence outside every checkout; `make` refuses a Cargo target directory inside one, because integration tests place their scratch evidence under it. Reuse one target directory across runs, since each new one holds a full set of builds:
@@ -61,9 +63,9 @@ The measurement has limits. Redacted paths can hide a protected target, so the c
 
 This project remains in `0.x` until the maintainer explicitly prepares `1.0.0`. Until then every release raises the patch version, including one that widens or narrows the scope of what the guard blocks or allows. The [release workflow](../.agents/skills/release/SKILL.md) owns authorization, version selection, preparation folding and tag safety.
 
-`VERSION` is the single version owner. Pull requests add their entries to `docs/releases/unreleased.md` under a `# Unreleased` heading as they land. From a validated default-branch checkout, update `VERSION`, rename that file to `docs/releases/<version>.md` with the heading `# v<version>`, then create an annotated `v<version>` tag and push it only after the release gate clears. The notes become the GitHub Release body, where a relative link does not resolve, so link to repository files through absolute URLs: an unreleased entry points at `main`, and the release commit repins those links to the tag.
+`VERSION` is the single version owner. Pull requests add their entries to `docs/releases/unreleased.md` under a `# Unreleased` heading as they land. For a release, open a pull request that updates `VERSION` and renames that file to `docs/releases/<version>.md` with the heading `# v<version>`, and land it through the merge queue. Then create an annotated `v<version>` tag on the commit that landed on `main`, not on the branch commit, and push it only after the release gate clears. The notes become the GitHub Release body, where a relative link does not resolve, so link to repository files through absolute URLs: an unreleased entry points at `main`, and the release commit repins those links to the tag.
 
-Pushing the tag starts `publish.yml`, which checks the version and notes, runs the checks, creates the GitHub Release from the notes, and notifies the [Homebrew tap](https://github.com/Entwining/homebrew-tap#upstream-contract), which owns formula PRs, bottle publication and recovery. Verify the Release, the formula's pinned tag and commit revision, and a built installation before declaring a release complete.
+Pushing the tag starts `publish.yml`, which checks the version and notes, refuses a commit whose merge queue run of `check` did not succeed instead of running the checks again, creates the GitHub Release from the notes, and notifies the [Homebrew tap](https://github.com/Entwining/homebrew-tap#upstream-contract), which owns formula PRs, bottle publication and recovery. Verify the Release, the formula's pinned tag and commit revision, and a built installation before declaring a release complete.
 
 The formula installs the package staged by `make build`, so packaging changes belong there and ship with their upstream release. A change to `make build`'s interface (`OUT`, `CARGO_TARGET_DIR`) or to the tools it runs also needs a tap pull request that builds the version the formula currently pins: add a build dependency before the release that needs it, and remove one after.
 

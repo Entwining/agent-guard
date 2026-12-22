@@ -13,14 +13,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    uses: ./.github/workflows/check.yml
-
   release:
-    needs: check
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,7 +27,17 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
           test -s "docs/releases/${GITHUB_REF_NAME#v}.md"
-          test "$(uname -m)" = arm64
+      - name: Require a passed merge queue run on the tagged commit
+        # The merge queue checked the exact commit that landed on main. A pull request's own run is recorded on its
+        # branch head but tested the merge with main, so it does not count.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?event=merge_group&status=success&head_sha=$GITHUB_SHA" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::Check has not passed for $GITHUB_SHA in the merge queue"
+            exit 1
+          fi
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

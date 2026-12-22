@@ -82,6 +82,10 @@ fn deep_literal_paths_preserve_public_and_protected_results() {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "needs the errno macOS returns for an overlong path"
+)]
 fn native_checker_completes_twenty_thousand_public_components() {
     let fixture = support::Fixture::new();
     let contract: serde_json::Value =
