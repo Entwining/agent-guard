@@ -9,7 +9,7 @@ use agent_guard_rust::{
 fn check_failures_block_each_consumer() {
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/rust-refusal-advice.json")).unwrap();
-    for consumer in [Consumer::Claude, Consumer::Codex, Consumer::Pi] {
+    for consumer in crate::CONSUMERS {
         for kind in [
             CheckErrorKind::MalformedInput,
             CheckErrorKind::InputFailure,

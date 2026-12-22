@@ -127,7 +127,7 @@ fn every_blocking_reason_leads_with_its_fixture_marker() {
     for (class, kind, result) in &results {
         let id = rows[&(*class, *kind)];
         assert!(valid_id(id), "{id}");
-        for consumer in [Consumer::Claude, Consumer::Codex, Consumer::Pi] {
+        for consumer in crate::CONSUMERS {
             let wire = render(consumer, result);
             assert_eq!(wire.exit, 2, "{consumer:?} {kind}");
             assert!(wire.stdout.is_empty(), "{consumer:?} {kind}");
@@ -148,7 +148,7 @@ fn every_blocking_reason_leads_with_its_fixture_marker() {
 
 #[test]
 fn proceeding_outcomes_carry_no_marker() {
-    for consumer in [Consumer::Claude, Consumer::Codex, Consumer::Pi] {
+    for consumer in crate::CONSUMERS {
         for result in [
             evaluation(Outcome::NoObjection),
             evaluation(Outcome::SoftAdvice(vec![Advice::RgInclude])),

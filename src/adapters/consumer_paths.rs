@@ -30,7 +30,7 @@ pub(super) fn consumer_path(consumer: Consumer, raw: String) -> String {
     match consumer {
         // Claude Code trims the path with JavaScript `String.prototype.trim`.
         Consumer::Claude => raw.trim_matches(js_whitespace).to_owned(),
-        Consumer::Codex => raw,
+        Consumer::Codex | Consumer::Agy => raw,
         Consumer::Pi => pi_path(&raw),
     }
 }
@@ -52,7 +52,7 @@ pub(super) fn grep_globs(consumer: Consumer, glob: String) -> Vec<String> {
             .filter(|piece| !piece.is_empty())
             .map(str::to_owned)
             .collect(),
-        Consumer::Codex | Consumer::Pi => vec![glob],
+        Consumer::Codex | Consumer::Pi | Consumer::Agy => vec![glob],
     }
 }
 
@@ -66,9 +66,8 @@ fn js_whitespace(c: char) -> bool {
 pub(crate) fn opened_path(consumer: Consumer, path: &str, cwd: &str, home: &str) -> String {
     match consumer {
         Consumer::Claude | Consumer::Pi => filesystem::resolve_tool_path(path, cwd, home),
-        // The documented Codex registration covers Bash only, so no Codex
-        // tool path has an observed resolution to follow.
-        Consumer::Codex => filesystem::absolute_input(path, cwd, home),
+        // The documented Codex hook covers Bash only. How agy resolves paths is unverified.
+        Consumer::Codex | Consumer::Agy => filesystem::absolute_input(path, cwd, home),
     }
 }
 

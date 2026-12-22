@@ -135,7 +135,15 @@ fn verify(
     let (home, cwd) = acceptance_home(&root)?;
     verify_versions(&pkg, &cwd, &home, &root, interrupted)?;
     let rows = cases(&home, &cwd);
-    let planned = rows.len() * 2 + rows.iter().filter(|row| row.tool == "Bash").count();
+    let mut events = Vec::new();
+    for runtime in ["claude", "codex", "pi", "agy"] {
+        for row in &rows {
+            if let Some(event) = row.event(runtime, &cwd) {
+                events.push((runtime, row, event));
+            }
+        }
+    }
+    let planned = events.len();
     let mut completed = 0;
     let mut failures = 0;
     writeln!(
@@ -143,63 +151,50 @@ fn verify(
         "RESULT\tRUNTIME\tCASE\tEXPECTED\tACTUAL\tREASON / MISMATCH"
     )
     .map_err(|error| error.to_string())?;
-    for runtime in ["claude", "codex", "pi"] {
-        for row in &rows {
-            if runtime == "codex" && row.tool != "Bash" {
-                continue;
-            }
-            if interrupted.load(Ordering::Relaxed) != 0 {
-                return Err("context canceled".into());
-            }
-            let tool = if runtime == "pi" {
-                row.tool.to_lowercase()
-            } else {
-                row.tool.to_owned()
-            };
-            let event = serde_json::to_vec(
-                &serde_json::json!({"tool_name":tool,"tool_input":row.input,"cwd":cwd}),
-            )
-            .map_err(|error| error.to_string())?;
-            let result = execute_package(
-                &pkg.entry,
-                &["--runtime", runtime],
-                &event,
-                &cwd,
-                &home,
-                &root,
-                interrupted,
-            )?;
-            let problems = mismatches(&result, row, runtime);
-            let status = if problems.is_empty() {
-                "PASS"
-            } else {
-                failures += 1;
-                "FAIL"
-            };
-            completed += 1;
-            let mut detail = vec![result.stderr.clone()];
-            detail.extend(problems);
-            let detail = detail
-                .join("; ")
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let detail = if detail.is_empty() { "-" } else { &detail };
+    for (runtime, row, event) in events {
+        if interrupted.load(Ordering::Relaxed) != 0 {
+            return Err("context canceled".into());
+        }
+        let event = serde_json::to_vec(&event).map_err(|error| error.to_string())?;
+        let result = execute_package(
+            &pkg.entry,
+            &["--runtime", runtime],
+            &event,
+            &cwd,
+            &home,
+            &root,
+            interrupted,
+        )?;
+        let problems = mismatches(&result, row, runtime);
+        let status = if problems.is_empty() {
+            "PASS"
+        } else {
+            failures += 1;
+            "FAIL"
+        };
+        completed += 1;
+        let mut detail = vec![result.stderr.clone()];
+        detail.extend(problems);
+        let detail = detail
+            .join("; ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let detail = if detail.is_empty() { "-" } else { &detail };
+        writeln!(
+            stdout,
+            "{status}\t{runtime}\t{}\t{}\t{}\t{detail}",
+            row.name, row.expected, result.exit
+        )
+        .map_err(|error| error.to_string())?;
+        if result.timed_out || interrupted.load(Ordering::Relaxed) != 0 {
             writeln!(
                 stdout,
-                "{status}\t{runtime}\t{}\t{}\t{}\t{detail}",
-                row.name, row.expected, result.exit
+                "Summary: {} pass, {failures} fail; {completed}/{planned} completed",
+                completed - failures
             )
             .map_err(|error| error.to_string())?;
-            if result.timed_out || interrupted.load(Ordering::Relaxed) != 0 {
-                writeln!(
-                    stdout,
-                    "Summary: {} pass, {failures} fail; {completed}/{planned} completed",
-                    completed - failures
-                )
-                .map_err(|error| error.to_string())?;
-                return Err("acceptance interrupted or deadline exceeded".into());
-            }
+            return Err("acceptance interrupted or deadline exceeded".into());
         }
     }
     writeln!(

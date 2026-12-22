@@ -1,10 +1,10 @@
 # Set up agent-guard
 
-This guide installs `agent-guard`, registers it as a pre-tool hook for Claude Code, Codex or Pi, verifies it and removes it. The later sections state what the guard decides, its known limits, and the operating system policy that covers reads it cannot check. Development and release steps are in [the development guide](development.md).
+This guide covers installation, verification and removal. Register `agent-guard` with Claude Code, Codex or Pi, or call it from your own Antigravity CLI hook. The later sections state what the guard decides, its known limits, and the operating system policy that covers reads it cannot check. Development and release steps are in [the development guide](development.md).
 
 ## Prerequisites
 
-- Apple Silicon macOS with a local Claude Code, Codex, or Pi session.
+- Apple Silicon macOS with a local Claude Code, Codex, Pi or Antigravity CLI session.
 - Homebrew for installation.
 - Permission to edit the configuration for the runtime you choose. Codex's managed configuration uses the system `/etc/codex/requirements.toml` and may require an administrator.
 
@@ -111,6 +111,17 @@ export default function (pi: ExtensionAPI) {
 
 A failed, missing, or timed-out guard check blocks the Pi tool call. When the guard gives no reason, for example because it could not start, the extension's own reason carries the `guard_unavailable` marker described under [Reason markers](#reason-markers).
 
+## Call from an Antigravity CLI hook
+
+In Antigravity CLI 1.6.1, match `^(run_command|read_file|write_file|edit_file)$` in a `PreToolUse` hook. Pass the event's absolute `cwd`, `toolCall.name` and only the following `toolCall.args` fields to `agent-guard --runtime agy` as JSON on stdin. File contents count toward the [256 KiB input limit](#how-the-guard-decides).
+
+| Tool | Arguments |
+| --- | --- |
+| `run_command` | `CommandLine` and, if present, the absolute `Cwd` that overrides `cwd` |
+| `read_file`, `write_file`, `edit_file` | `Path`, relative to `cwd` or absolute |
+
+Antigravity ignores user and workspace hook failures, so registering the binary directly would let blocked calls proceed. When the guard exits `0`, print `{}` to leave the decision to Antigravity. For any other outcome, including failure to start, a signal or a timeout, print `{"decision":"deny","reason":"…"}`. Use the guard's standard error as the reason when available. Exit the hook successfully in both cases. Stop waiting for the guard after its 2.8-second deadline but before the hook itself times out.
+
 ## Declare credential directories
 
 The guard knows where common clients keep credentials. To protect another client's credential directory, such as a CLI that keeps its sign-in session under `~/.config`, list it in `credential-directories.json` in agent-guard's configuration directory: `$XDG_CONFIG_HOME/agent-guard` when the hook's environment sets an absolute `XDG_CONFIG_HOME`, otherwise `~/.config/agent-guard`.
@@ -136,7 +147,7 @@ The event is checked, not executed. Require exit code `0` and no output for this
 
 ## Remove
 
-First remove the entry you added from Claude Code's `PreToolUse` list, Codex's `/etc/codex/requirements.toml`, or Pi's `~/.pi/agent/extensions/agent-guard.ts`. Keep unrelated entries and requirements. Restart or reload the runtime and verify that its hook listing no longer contains the guard. For Codex, retain any existing `[features].hooks` setting needed by other hooks.
+First remove the entry you added from Claude Code's `PreToolUse` list, Codex's `/etc/codex/requirements.toml`, Pi's `~/.pi/agent/extensions/agent-guard.ts`, or your Antigravity hook. Keep unrelated entries and requirements. Restart or reload the runtime and verify that its hook listing no longer contains the guard. For Codex, retain any existing `[features].hooks` setting needed by other hooks.
 
 Then uninstall:
 
@@ -248,6 +259,8 @@ The guard is a bounded preflight check: it decides from the targets it infers un
 A disabled, skipped, or unregistered hook cannot inspect a call. The documented Claude Code and Codex registrations and Pi extension block guard launch failures and timeouts; a registration without that failure policy, or a runtime release older than it requires, lets the call proceed unchecked. Custom tools and processes outside the registered runtime are not checked, and neither Claude Code's `Glob`, even from `~`, nor Pi's `find` and `ls` tools are covered by the example matchers or the guard's input handlers. Whether Codex runs the hook for an `exec_command` call made from its code mode is unverified.
 
 Tool paths are checked as the consumer resolves them: Claude Code reads a Grep `file_path` as its `path` when `path` is absent and trims surrounding whitespace, and Pi replaces Unicode spaces and drops a leading `@`. A Claude Code Write with only `path` is refused as malformed input. A `file:` spelling in a Claude Code or Pi tool path is checked as a relative name; Pi itself decodes a lowercase `file://` URL into the path it names, so such a Pi tool path is not checked as that path. [Codex's hook input omits the `workdir` an `exec_command` call runs in](https://github.com/openai/codex/issues/33986), so relative paths in Codex Bash calls are checked against the session `cwd`.
+
+The Antigravity CLI matcher covers only `run_command`, `read_file`, `write_file` and `edit_file`. Separate search and directory listing tools are outside its scope. The guard checks commands under both bash and zsh. It expands a leading `~`, strips `file://` and leaves `..` to the kernel. Antigravity's shell selection and path resolution are unverified.
 
 ### What a command does when it runs
 

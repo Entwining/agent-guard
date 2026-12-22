@@ -9,6 +9,26 @@ use std::{
 
 const ADVICE: &str = "rg -r means --replace. Drop -r; use -n for line numbers, or spell --replace VALUE for an intentional replacement.";
 
+fn tool_call<'a>(
+    runtime: &str,
+    event: &'a serde_json::Value,
+) -> Result<(&'a str, &'a serde_json::Value), &'static str> {
+    if runtime == "agy" {
+        let call = &event["toolCall"];
+        let tool = match call["name"].as_str() {
+            Some("run_command") => "Bash",
+            Some("read_file") => "Read",
+            Some("write_file") => "Write",
+            _ => return Err("unexpected agy tool"),
+        };
+        return Ok((tool, &call["args"]));
+    }
+    Ok((
+        event["tool_name"].as_str().ok_or("missing tool")?,
+        &event["tool_input"],
+    ))
+}
+
 fn fixture(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
     if args.get(1).is_some_and(|value| value == "--version") {
         println!("agent-guard 0.0.0");
@@ -20,8 +40,7 @@ fn fixture(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
     }
     let runtime = args.get(2).ok_or("missing runtime")?;
     let event: serde_json::Value = serde_json::from_reader(io::stdin())?;
-    let tool = event["tool_name"].as_str().ok_or("missing tool")?;
-    let input = &event["tool_input"];
+    let (tool, input) = tool_call(runtime, &event)?;
     if fault == "event-shape"
         && (event["cwd"].as_str().is_none_or(str::is_empty)
             || input.get("cwd").is_some()
@@ -30,7 +49,7 @@ fn fixture(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
     {
         return Ok(7);
     }
-    let text = ["command", "file_path", "path"]
+    let text = ["command", "file_path", "path", "CommandLine", "Path"]
         .iter()
         .map(|key| input[key].as_str().unwrap_or(""))
         .collect::<String>();

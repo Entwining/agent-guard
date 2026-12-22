@@ -1,0 +1,34 @@
+{
+  "rows": [
+    {"id":"command-as-delivered","event":{"hookEventName":"PreToolUse","cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"pwd","WaitMsBeforeAsync":20}}}},
+    {"id":"command-directory-overrides-event-directory","event":{"cwd":"$H","toolCall":{"name":"run_command","args":{"CommandLine":"rg needle","Cwd":"$P"}}}},
+    {"id":"write-ignores-content","event":{"cwd":"$P","toolCall":{"name":"write_file","args":{"Path":"notes.txt","Content":"cat .env"}}}},
+    {"id":"edit-ignores-replacement","event":{"cwd":"$P","toolCall":{"name":"edit_file","args":{"Path":"notes.txt","Target":"a","Replacement":"cat .env"}}}},
+
+    {"id":"command-scans-event-directory","event":{"cwd":"$H","toolCall":{"name":"run_command","args":{"CommandLine":"rg needle"}}},"marker":"policy:agent-guard/broad_scan"},
+    {"id":"command-scans-its-own-directory","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"rg needle","Cwd":"$H"}}},"marker":"policy:agent-guard/broad_scan"},
+    {"id":"read-file-url","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":"file://$H/.config/sentry/cli.db"}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"command-zsh-array-index","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"A=(.env notes); cat \"${A[1]}\""}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"read-credential","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":".env"}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"read-relative-to-event-directory","event":{"cwd":"$H/.ssh","toolCall":{"name":"read_file","args":{"Path":"deploy"}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"write-private-ssh","event":{"cwd":"$P","toolCall":{"name":"write_file","args":{"Path":"~/.ssh/id_rsa"}}},"marker":"policy:agent-guard/ssh_private_write"},
+    {"id":"edit-private-ssh","event":{"cwd":"$P","toolCall":{"name":"edit_file","args":{"Path":"$H/.ssh/id_rsa"}}},"marker":"policy:agent-guard/ssh_private_write"},
+
+    {"id":"directory-missing","event":{"toolCall":{"name":"run_command","args":{"CommandLine":"pwd"}}},"marker":"coverage:agent-guard/absolute_cwd_required"},
+    {"id":"directory-missing-for-file","event":{"toolCall":{"name":"read_file","args":{"Path":"$P/notes.txt"}}},"marker":"coverage:agent-guard/absolute_cwd_required"},
+    {"id":"directory-relative","event":{"cwd":"project","toolCall":{"name":"run_command","args":{"CommandLine":"pwd"}}},"marker":"coverage:agent-guard/absolute_cwd_required"},
+    {"id":"command-directory-relative","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"pwd","Cwd":"src"}}},"marker":"coverage:agent-guard/absolute_cwd_required"},
+
+    {"id":"directory-not-text","event":{"cwd":1,"toolCall":{"name":"run_command","args":{"CommandLine":"pwd"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"command-directory-not-text","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"pwd","Cwd":null}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"call-in-another-envelope","event":{"cwd":"$P","tool_name":"Bash","tool_input":{"command":"pwd"}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"tool-missing","event":{"cwd":"$P","toolCall":{"args":{"CommandLine":"pwd"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"tool-unknown","event":{"cwd":"$P","toolCall":{"name":"other_tool","args":{"Path":"notes.txt"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"arguments-not-an-object","event":{"cwd":"$P","toolCall":{"name":"run_command","args":"pwd"}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"command-missing","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"command":"pwd"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"command-not-text","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":["pwd"]}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"read-path-missing","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"path":"notes.txt"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"write-path-missing","event":{"cwd":"$P","toolCall":{"name":"write_file","args":{"Content":"text"}}},"marker":"error:agent-guard/malformed_input"},
+    {"id":"edit-path-not-text","event":{"cwd":"$P","toolCall":{"name":"edit_file","args":{"Path":null}}},"marker":"error:agent-guard/malformed_input"}
+  ]
+}
