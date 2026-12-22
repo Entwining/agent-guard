@@ -1,6 +1,7 @@
 use super::*;
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "runs macOS csreq and plutil")]
 #[expect(
     clippy::disallowed_methods,
     reason = "This integration test checks the generated synthetic profile's private permission mode."

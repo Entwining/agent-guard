@@ -181,7 +181,7 @@ fn injected_host_catalog_reaches_all_consumer_boundaries() {
 
 #[test]
 fn directory_targets_keep_name_glob_and_enter_contracts() {
-    use agent_guard_rust::{Event, adapters, evaluate};
+    use agent_guard_rust::{Event, adapters, evaluate, evaluate_with_catalog};
     let packet: Value =
         serde_json::from_str(include_str!("../fixtures/rust-m2-filesystem.json")).unwrap();
     let fixture = support::Fixture::new();
@@ -197,11 +197,20 @@ fn directory_targets_keep_name_glob_and_enter_contracts() {
                 .replace("/h/", &format!("{}/", fixture.home));
             let event = serde_json::to_vec(&serde_json::json!({"tool_name": if consumer == "pi" {"bash"} else {"Bash"}, "tool_input":{"command": source}})).unwrap();
             let mut probe = support::RecordingProbe::literal_for_quoted_paths(&fixture);
-            let result = evaluate(Event {
+            let event = Event {
                 bytes: &event,
                 context: &context,
                 probe: &mut probe,
-            });
+            };
+            // On macOS these rows also show that the system's own catalog reaches a decision.
+            let result = if cfg!(target_os = "macos") {
+                evaluate(event)
+            } else {
+                evaluate_with_catalog(
+                    event,
+                    filesystem::FirmlinkTable::from_text("/Users\tUsers\n"),
+                )
+            };
             assert_eq!(
                 support::class(&result),
                 row["expected"],
