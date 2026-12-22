@@ -3,7 +3,7 @@ use serde_json::json;
 use std::path::Path;
 
 /// The executable the setup guide registers.
-const GUARD: &str = "/opt/homebrew/bin/agent-guard";
+const GUARD: &str = "/opt/homebrew/opt/agent-guard/bin/agent-guard";
 
 /// The first `fence` code block under the setup guide's `heading`, with the
 /// guard path inside its string literal replaced by `guard`.

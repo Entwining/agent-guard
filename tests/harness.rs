@@ -184,7 +184,7 @@ fn runtime_verdict_requires_each_consumer_block_for_a_silent_guard() {
 }
 #[test]
 fn registration_replaces_only_the_documented_guard_path() {
-    let guide = "# Guide\n\n## Register Claude Code\n\n```json\n{\"command\": \"/opt/homebrew/bin/agent-guard --runtime claude\"}\n```\n\n## Register Pi\n\n```ts\nconst guard = \"/opt/homebrew/bin/agent-guard\";\n```\n\n## Remove\n\n```json\n{}\n```\n";
+    let guide = "# Guide\n\n## Register Claude Code\n\n```json\n{\"command\": \"/opt/homebrew/opt/agent-guard/bin/agent-guard --runtime claude\"}\n```\n\n## Register Pi\n\n```ts\nconst guard = \"/opt/homebrew/opt/agent-guard/bin/agent-guard\";\n```\n\n## Remove\n\n```json\n{}\n```\n";
     assert_eq!(
         registration(guide, "Register Claude Code", "json", "'/a b/\"h\"'").unwrap(),
         "{\"command\": \"'/a b/\\\"h\\\"' --runtime claude\"}"
