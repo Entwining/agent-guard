@@ -7,6 +7,9 @@
 
     {"id":"command-scans-event-directory","event":{"cwd":"$H","toolCall":{"name":"run_command","args":{"CommandLine":"rg needle"}}},"marker":"policy:agent-guard/broad_scan"},
     {"id":"command-scans-its-own-directory","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"rg needle","Cwd":"$H"}}},"marker":"policy:agent-guard/broad_scan"},
+    {"id":"read-agy-unified-token","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":"$H/.gemini/antigravity-cli/antigravity-oauth-token-unified"}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"cat-agy-token","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"cat ~/.gemini/antigravity-cli/antigravity-oauth-token"}}},"marker":"policy:agent-guard/credential_file"},
+    {"id":"read-agy-settings","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":"$H/.gemini/antigravity-cli/settings.json"}}}},
     {"id":"read-file-url","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":"file://$H/.config/sentry/cli.db"}}},"marker":"policy:agent-guard/credential_file"},
     {"id":"command-zsh-array-index","event":{"cwd":"$P","toolCall":{"name":"run_command","args":{"CommandLine":"A=(.env notes); cat \"${A[1]}\""}}},"marker":"policy:agent-guard/credential_file"},
     {"id":"read-credential","event":{"cwd":"$P","toolCall":{"name":"read_file","args":{"Path":".env"}}},"marker":"policy:agent-guard/credential_file"},

@@ -87,6 +87,11 @@ const STORES: &[Store] = &[
         variables: &[(ConfigVariable::ClaudeConfigDir, "")],
         files: &[".credentials.json"],
     },
+    Store {
+        dir: ".gemini/antigravity-cli",
+        variables: &[],
+        files: &["antigravity-oauth-token", "antigravity-oauth-token-unified"],
+    },
     // Snowflake CLI falls back to Application Support when the directory
     // `SNOWFLAKE_HOME` or `~/.snowflake` names is missing.
     Store {
