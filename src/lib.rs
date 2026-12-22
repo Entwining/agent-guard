@@ -50,6 +50,7 @@ pub enum EffectRecord {
     BroadRoot,
     DeclarationChange,
     BareStashRestore,
+    SessionKillByBlockId,
     EnvironmentDump,
     CredentialVariable,
     HostingToken,
@@ -127,8 +128,8 @@ impl Advice {
 pub struct Reason {
     pub effect: String,
     pub rule: DenialRule,
-    /// The path or program the rule matched, named in the denial so the
-    /// agent knows which word to change.
+    /// The path, program or argument the rule matched, named in the denial so
+    /// the agent knows which word to change.
     pub trigger: Option<String>,
 }
 
@@ -137,6 +138,7 @@ pub enum DenialRule {
     ResourceChange,
     Declaration,
     BareStashRestore,
+    SessionKillByBlockId,
     AppData,
     Broad,
     File,
@@ -164,6 +166,7 @@ impl DenialRule {
             Self::ResourceChange => "resource_change",
             Self::Declaration => "declaration_change",
             Self::BareStashRestore => "bare_stash_restore",
+            Self::SessionKillByBlockId => "session_kill_by_block_id",
             Self::AppData => "app_data",
             Self::Broad => "broad_scan",
             Self::File => "credential_file",

@@ -56,6 +56,9 @@ fn merge_effects(effects: &mut Effects, result: Effects) {
     effects.dump |= result.dump;
     effects.process_environment |= result.process_environment;
     effects.bare_stash_restore |= result.bare_stash_restore;
+    if effects.session_kill_by_block_id.is_none() {
+        effects.session_kill_by_block_id = result.session_kill_by_block_id;
+    }
     effects.variable |= result.variable;
     effects.token |= result.token;
     effects.keychain |= result.keychain;

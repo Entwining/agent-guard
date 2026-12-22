@@ -64,6 +64,9 @@ pub(super) fn infer_at(
     infer_inputs(program, command, cwd, host, &mut effects);
     let consumer = effects.targets.len();
     secrets::infer(program, args, &mut effects);
+    if program == "rex" {
+        effects.session_kill_by_block_id = rex::killed_by_block_id(args);
+    }
     if let Some(operands) = programs::infer(program, args, command, cwd, host, &mut effects, depth)
     {
         infer_operands(program, args, cwd, host, &mut effects, &operands);
