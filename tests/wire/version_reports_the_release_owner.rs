@@ -18,7 +18,7 @@ fn version_reports_the_release_owner() {
 fn unsupported_invocations_fail_without_stdout() {
     // A usage failure becomes a hook's blocking reason, so it carries a marker
     // and a recovery.
-    let usage = "[error:agent-guard/usage] The hook command is not a supported agent-guard invocation, so this call is blocked. Ask the checker owner to register the hook as `agent-guard --runtime claude|codex|pi`, then recheck the call.\n";
+    let usage = "[error:agent-guard/usage] The hook command is not a supported agent-guard invocation, so this call is blocked. Ask the checker owner to call `agent-guard --runtime claude|codex|pi|agy` as described in docs/setup.md, then recheck the call.\n";
     for (arguments, stderr) in [
         (vec!["--checker"], usage),
         (vec!["--version", "extra"], usage),

@@ -32,7 +32,7 @@ fn check(deadline: Instant) -> Result<agent_guard_rust::Evaluation, agent_guard_
 fn expired_evaluation_deadline_blocks_every_consumer() {
     let result = check(Instant::now());
     assert_eq!(result.as_ref().unwrap_err().kind, CheckErrorKind::Deadline);
-    for consumer in [Consumer::Claude, Consumer::Codex, Consumer::Pi] {
+    for consumer in crate::CONSUMERS {
         let wire = adapters::render(consumer, &result);
         assert_eq!(wire.exit, 2);
         assert!(wire.stdout.is_empty());

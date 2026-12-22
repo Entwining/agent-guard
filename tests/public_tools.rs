@@ -77,7 +77,7 @@ fn assert_clean(root: &Path) {
 
 fn protocol_cases() -> std::collections::BTreeMap<(&'static str, &'static str), String> {
     let mut expected = std::collections::BTreeMap::new();
-    for runtime in ["claude", "codex", "pi"] {
+    for runtime in ["claude", "codex", "pi", "agy"] {
         for (name, shell, exit) in [
             ("project-shell", true, 0),
             ("project-read", false, 0),
@@ -94,9 +94,12 @@ fn protocol_cases() -> std::collections::BTreeMap<(&'static str, &'static str), 
             ("private-key-read", false, 2),
             ("broad-scan-advice", true, 2),
         ] {
-            if runtime != "codex" || shell {
-                expected.insert((runtime, name), exit.to_string());
+            if runtime == "codex" && !shell
+                || runtime == "agy" && matches!(name, "project-search" | "appdata-search")
+            {
+                continue;
             }
+            expected.insert((runtime, name), exit.to_string());
         }
     }
     expected

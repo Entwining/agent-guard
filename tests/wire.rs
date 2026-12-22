@@ -1,3 +1,14 @@
+use agent_guard_rust::adapters::Consumer;
+
+const CONSUMERS: [Consumer; 4] = [
+    Consumer::Claude,
+    Consumer::Codex,
+    Consumer::Pi,
+    Consumer::Agy,
+];
+
+#[path = "wire/agy_events_are_checked_or_blocked.rs"]
+pub mod agy_events_are_checked_or_blocked;
 #[path = "wire/consumer_path_spellings_reach_the_opened_file.rs"]
 pub mod consumer_path_spellings_reach_the_opened_file;
 #[path = "wire/credential_directory_declarations_add_protection_or_fault.rs"]

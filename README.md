@@ -1,6 +1,6 @@
 # Agent Guard
 
-Agent Guard checks Claude Code, Codex and Pi tool calls on macOS before they run. It blocks home-directory scans and credential reads, then tells the agent what to do instead.
+Agent Guard checks Claude Code, Codex, Pi and Antigravity CLI tool calls on macOS before they run. It blocks home-directory scans and credential reads, then tells the agent what to do instead.
 
 A scan from `~` enters other apps' data under `~/Library`. macOS records this as App Data access. This can trigger repeated permission prompts. Broad reads can pull `.env` files, private keys or the whole environment into the agent's context.
 
@@ -25,7 +25,7 @@ A check that errors or times out [blocks the tool call](docs/setup.md#how-the-gu
 
 ## Get started
 
-Requires Apple Silicon macOS and Homebrew. [Install Agent Guard and register its hook](docs/setup.md) for Claude Code, Codex or Pi.
+Requires Apple Silicon macOS and Homebrew. [Install Agent Guard and register its hook](docs/setup.md) for Claude Code, Codex or Pi. For Antigravity CLI, [call the guard from a hook](docs/setup.md#call-from-an-antigravity-cli-hook).
 
 ## Limits
 

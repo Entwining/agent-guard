@@ -9,6 +9,27 @@ pub(super) struct AcceptanceCase {
     pub(super) advice: &'static str,
 }
 
+impl AcceptanceCase {
+    pub(super) fn event(&self, runtime: &str, cwd: &Path) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let tool = match runtime {
+            "agy" => {
+                let (name, args) = match self.tool {
+                    "Bash" => ("run_command", json!({"CommandLine": self.input["command"]})),
+                    "Read" => ("read_file", json!({"Path": self.input["file_path"]})),
+                    "Write" => ("write_file", json!({"Path": self.input["file_path"]})),
+                    _ => return None,
+                };
+                return Some(json!({"cwd": cwd, "toolCall": {"name": name, "args": args}}));
+            }
+            "codex" if self.tool != "Bash" => return None,
+            "pi" => self.tool.to_lowercase(),
+            _ => self.tool.to_owned(),
+        };
+        Some(json!({"tool_name":tool,"tool_input":self.input,"cwd":cwd}))
+    }
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "This flat acceptance table keeps each input beside its expected exit, reason and advice."

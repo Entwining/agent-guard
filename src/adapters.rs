@@ -3,6 +3,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 
+mod agy;
 mod consumer_paths;
 pub(crate) use consumer_paths::opened_path;
 use consumer_paths::{claude_grep_alias, consumer_path, grep_globs};
@@ -19,6 +20,7 @@ pub enum Consumer {
     Claude,
     Codex,
     Pi,
+    Agy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +51,19 @@ fn field(input: &Value, key: &str) -> Result<String, CheckError> {
         .and_then(Value::as_str)
         .map(str::to_owned)
         .ok_or_else(malformed)
+}
+
+fn absolute_cwd(cwd: &str, protocol: Protocol) -> Result<String, CheckError> {
+    if std::path::Path::new(cwd).is_absolute() {
+        return Ok(cwd.to_owned());
+    }
+    Err(if protocol == Protocol::Native {
+        CheckError {
+            kind: CheckErrorKind::RelativeCwd,
+        }
+    } else {
+        malformed()
+    })
 }
 
 fn folded_tool_name(name: &str) -> String {
@@ -88,6 +103,9 @@ pub(crate) fn decode_protocol(
     if !value.is_object() {
         return Err(malformed());
     }
+    if consumer == Consumer::Agy {
+        return agy::decode(&value, protocol);
+    }
     let normalized = value.get("tool_input").is_some();
     let raw_codex_shell = consumer == Consumer::Codex
         && !normalized
@@ -119,17 +137,8 @@ pub(crate) fn decode_protocol(
         .or_else(|| input.get("workdir"))
         .map(|v| v.as_str().ok_or_else(malformed))
         .transpose()?
-        .unwrap_or(default_cwd)
-        .to_owned();
-    if cwd.is_empty() || !std::path::Path::new(&cwd).is_absolute() {
-        return Err(if protocol == Protocol::Native {
-            CheckError {
-                kind: CheckErrorKind::RelativeCwd,
-            }
-        } else {
-            malformed()
-        });
-    }
+        .unwrap_or(default_cwd);
+    let cwd = absolute_cwd(cwd, protocol)?;
     let folded_name = folded_tool_name(name);
     if consumer == Consumer::Claude && folded_name == "grep" {
         claude_grep_alias(&mut input);
@@ -274,7 +283,7 @@ fn denial_text(consumer: Consumer, class: &str, id: &str, reason: &str) -> Strin
 pub fn permits_call(consumer: Consumer, wire: &Wire) -> bool {
     match consumer {
         Consumer::Claude | Consumer::Codex => wire.exit != 2,
-        Consumer::Pi => wire.exit == 0,
+        Consumer::Pi | Consumer::Agy => wire.exit == 0,
     }
 }
 
@@ -302,7 +311,7 @@ fn decode_envelope(
         )
     } else {
         match consumer {
-            Consumer::Claude => return Err(malformed()),
+            Consumer::Claude | Consumer::Agy => return Err(malformed()),
             Consumer::Codex => {
                 let name = value
                     .get("tool_name")

@@ -45,6 +45,7 @@ fn options(args: &[String]) -> Option<(Consumer, String)> {
         "claude" => Consumer::Claude,
         "codex" => Consumer::Codex,
         "pi" => Consumer::Pi,
+        "agy" => Consumer::Agy,
         _ => return None,
     };
     (!cwd.is_empty()).then(|| (consumer, cwd.to_owned()))
@@ -61,7 +62,7 @@ pub fn check(
         // A misregistered hook blocks every call with this text as its reason.
         let _ = writeln!(
             error,
-            "[error:agent-guard/usage] The hook command is not a supported agent-guard invocation, so this call is blocked. Ask the checker owner to register the hook as `agent-guard --runtime claude|codex|pi`, then recheck the call."
+            "[error:agent-guard/usage] The hook command is not a supported agent-guard invocation, so this call is blocked. Ask the checker owner to call `agent-guard --runtime claude|codex|pi|agy` as described in docs/setup.md, then recheck the call."
         );
         return 2;
     };
