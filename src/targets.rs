@@ -32,6 +32,8 @@ pub struct Effects {
     pub dump: bool,
     pub process_environment: bool,
     pub bare_stash_restore: bool,
+    /// The block ID that makes the program end the Rex session holding it.
+    pub session_kill_by_block_id: Option<String>,
     /// The program writes a credential variable's value to its output.
     pub variable: bool,
     /// The program writes that value only to its standard output.
@@ -260,6 +262,7 @@ mod git;
 mod inference;
 mod interpreters;
 mod listing;
+mod rex;
 mod search;
 mod shells;
 #[cfg(test)]

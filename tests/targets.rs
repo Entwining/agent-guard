@@ -80,6 +80,8 @@ pub mod program_contract;
 pub mod ps_prints_environments_only_with_its_environment_options;
 #[path = "targets/quoted_pattern_regions_keep_local_expansion.rs"]
 pub mod quoted_pattern_regions_keep_local_expansion;
+#[path = "targets/rex_kill_requires_a_session_not_a_block.rs"]
+pub mod rex_kill_requires_a_session_not_a_block;
 #[path = "targets/shell.rs"]
 pub mod shell;
 #[path = "targets/shell_history_is_denied_only_to_readers_that_name_it.rs"]

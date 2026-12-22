@@ -1,0 +1,20 @@
+{"rows":[
+{"id":"kill","partition":"block-id","input":{"command":"rex kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":["[policy:agent-guard/session_kill_by_block_id]","ends the whole session","rex block close <block-id>","rex window close <window-id>","rex kill session:<id>","Triggered by `block:01a00000-0000-7000-8000-000000000001`."]},
+{"id":"session-kill","partition":"block-id","input":{"command":"rex session kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"after-global-options","partition":"block-id","input":{"command":"rex -S devbox --timeout 5s --autostart=false kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"beside-a-session","partition":"block-id","input":{"command":"rex kill session:01a00000-0000-7000-8000-000000000002 block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"Triggered by `block:01a00000-0000-7000-8000-000000000001`."},
+{"id":"nested-shell","partition":"block-id","input":{"command":"bash -lc 'sleep 1; rex kill block:01a00000-0000-7000-8000-000000000001'"},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"run-in-a-rex-terminal","partition":"block-id","input":{"command":"rex run -- rex kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"forwarded-by-perl-exec","partition":"block-id","input":{"command":"perl -e 'alarm 10; exec @ARGV' rex kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"assigned-in-the-call","partition":"block-id","input":{"command":"pane=block:01a00000-0000-7000-8000-000000000001; rex kill \"$pane\""},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"runtime-rest-of-a-block-id","partition":"block-id","input":{"command":"rex kill \"block:$id\""},"expected":"D","wire_text":"session_kill_by_block_id"},
+{"id":"protected-read-in-the-same-call","partition":"protection-first","input":{"command":"rex kill block:01a00000-0000-7000-8000-000000000001; cat .env"},"expected":"D","wire_text":["[policy:agent-guard/credential_file]","Triggered by `$P/.env`."]},
+{"id":"session-id","partition":"permitted","input":{"command":"rex kill session:01a00000-0000-7000-8000-000000000002"},"expected":"UC"},
+{"id":"label-and-id-suffix","partition":"permitted","input":{"command":"rex session kill work 000000000002"},"expected":"UC"},
+{"id":"labels-containing-block","partition":"permitted","input":{"command":"rex kill block-review my-block:notes"},"expected":"UC"},
+{"id":"own-session-by-variable","partition":"permitted","input":{"command":"rex kill \"$REX_BLOCK\""},"expected":"UC"},
+{"id":"own-session-waiter","partition":"permitted","input":{"command":"python3 - <<'PY'\nimport subprocess\nsubprocess.Popen(['sh', '-c', r'''sleep 5\nrex kill \"$REX_BLOCK\"'''], start_new_session=True)\nPY"},"expected":"UC"},
+{"id":"block-close","partition":"permitted","input":{"command":"rex block close block:01a00000-0000-7000-8000-000000000001"},"expected":"UC"},
+{"id":"help","partition":"permitted","input":{"command":"rex kill block:01a00000-0000-7000-8000-000000000001 --help"},"expected":"UC"},
+{"id":"quoted-command","partition":"permitted","input":{"command":"echo 'rex kill block:01a00000-0000-7000-8000-000000000001'"},"expected":"N"}
+]}

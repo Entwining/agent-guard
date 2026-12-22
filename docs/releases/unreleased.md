@@ -1,0 +1,3 @@
+# Unreleased
+
+`rex kill` and `rex session kill` are now refused when an argument is a block ID, such as `block:<id>`. A block is one pane, but Rex ends the whole session that holds it, with every tab and pane in it, and that cannot be undone. Close one pane with `rex block close <block-id>` and one tab with `rex window close <window-id>`. Ending a whole session by its ID, ID suffix or label, as in `rex kill session:<id>`, is permitted as before, and so is `rex kill "$REX_BLOCK"`, which ends the caller's own session. If you index refusals by reason, add `session_kill_by_block_id`; the [setup guide](https://github.com/Entwining/agent-guard/blob/main/docs/setup.md#reason-markers) lists it.

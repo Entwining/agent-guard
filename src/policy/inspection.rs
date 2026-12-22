@@ -401,6 +401,10 @@ impl Inspection<'_> {
                 trigger: program(),
             });
         }
+        if let Some(block) = effects.session_kill_by_block_id.take() {
+            self.effect(EffectRecord::SessionKillByBlockId);
+            self.session_kill_trigger.get_or_insert(block);
+        }
         // Advice has shared public wording and cannot override protection.
         for (applies, advice) in [
             (effects.replace_advice, Advice::RgReplace),

@@ -186,6 +186,7 @@ fn inspect(
         denial: None,
         appdata_reason: None,
         broad_trigger: None,
+        session_kill_trigger: None,
         advice: Vec::new(),
         effects: Vec::new(),
         #[cfg(test)]
@@ -217,6 +218,7 @@ struct Inspection<'a> {
     /// The App Data rule and the path that first reached it.
     appdata_reason: Option<(DenialRule, String)>,
     broad_trigger: Option<String>,
+    session_kill_trigger: Option<String>,
     advice: Vec<Advice>,
     effects: Vec<EffectRecord>,
     #[cfg(test)]
@@ -396,6 +398,13 @@ fn prioritize_protection(inspection: &mut Inspection<'_>) {
             ),
             rule: DenialRule::Broad,
             trigger: inspection.broad_trigger.clone(),
+        });
+    } else if inspection.denial.is_none() {
+        // This rule protects no secret, so any protection denial wins.
+        inspection.denial = inspection.session_kill_trigger.take().map(|block| Reason {
+            effect: "end the whole Rex session that holds a block".into(),
+            rule: DenialRule::SessionKillByBlockId,
+            trigger: Some(block),
         });
     }
 }
