@@ -31,6 +31,12 @@ impl DenialRule {
             Self::BareStashRestore => {
                 "All worktrees and sessions in this repository share one stash list. After a failed or empty save, a bare `git stash pop` or `git stash apply` can restore another session's entry. Use `git worktree add --detach <dir> HEAD` to test HEAD, or name your entry from `git stash list`."
             }
+            Self::SplitGitWrite => {
+                "Nothing ran. Claude Code may sandbox this Git write and stop it halfway on read-only files. Submit the authorized write as a separate plain git call with at most a trailing 2>&1 only if the repository, arguments, environment and input stay the same. Otherwise stop and ask for review. Check output separately."
+            }
+            Self::KeepGitContext => {
+                "Nothing ran. Claude Code may sandbox this Git write and stop it halfway on read-only files. Keep the same repository, arguments, environment and input. Submit only the authorized operation with dangerouslyDisableSandbox: true for review. Use plain git alone only if the operation stays the same."
+            }
             Self::Workflow => {
                 "A local workflow rule excludes this command. Leave it unexecuted and ask the user to run it in their terminal and share only the non-sensitive result."
             }

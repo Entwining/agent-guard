@@ -30,6 +30,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     nested,
                     shown: false,
                     respelled: false,
+                    in_tool_shell: scope.in_tool_shell,
                 },
                 scope,
             );
@@ -38,6 +39,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
     }
     pub(super) fn emit(&mut self, mut command: Command, scope: &Scope) -> Command {
         command.respelled |= scope.respelled;
+        command.in_tool_shell &= !command.launches_terminal();
         self.command_coverage(&command, scope);
         let data = command
             .redirects

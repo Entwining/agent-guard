@@ -9,6 +9,7 @@ use crate::{
     targets::Target,
 };
 
+mod claude_git;
 mod declaration;
 mod inspection;
 mod messages;
@@ -21,6 +22,7 @@ pub struct Context {
     pub user: Option<String>,
     pub config_dirs: Vec<crate::record::ConfigDir>,
     pub workflow_rules: Vec<crate::workflow::Rule>,
+    pub claude_sandbox_git: bool,
     /// Absolute directories the consumer declares as credential
     /// directories; they only add protection.
     pub credential_dirs: Vec<String>,
@@ -189,6 +191,7 @@ fn inspect(
         broad_trigger: None,
         session_kill_trigger: None,
         workflow_trigger: None,
+        claude_git: None,
         advice: Vec::new(),
         effects: Vec::new(),
         #[cfg(test)]
@@ -222,6 +225,7 @@ struct Inspection<'a> {
     broad_trigger: Option<String>,
     session_kill_trigger: Option<String>,
     workflow_trigger: Option<String>,
+    claude_git: Option<claude_git::Check>,
     advice: Vec<Advice>,
     effects: Vec<EffectRecord>,
     #[cfg(test)]
@@ -234,9 +238,13 @@ struct Inspection<'a> {
 impl Inspection<'_> {
     fn apply_workflows(
         &mut self,
+        command: &shell::CommandRecord,
         effects: &mut crate::targets::Effects,
         program: impl FnOnce() -> Option<String>,
     ) {
+        if let Some(git) = &mut self.claude_git {
+            git.observe(command, effects);
+        }
         if effects.bare_stash_restore {
             self.effect(EffectRecord::BareStashRestore);
             self.denial.get_or_insert_with(|| Reason {
@@ -342,7 +350,13 @@ fn inspect_operation(
         }
         Operation::Shell(source) => {
             shell::check_nesting(source)?;
-            inspection.shell(source, &decoded.cwd, 0)?;
+            if inspection.context.claude_sandbox_git
+                && inspection.context.consumer == Consumer::Claude
+                && decoded.claude_requests_sandbox()
+            {
+                inspection.claude_git = Some(claude_git::Check::default());
+            }
+            inspection.shell(source, &decoded.cwd, 0, true)?;
         }
         Operation::Outside(_) => unreachable!(),
     }
@@ -357,6 +371,15 @@ fn finish_inspection(mut inspection: Inspection<'_>, cwd: &str) -> Evaluation {
         Coverage::LimitedPreflight(inspection.gaps.clone())
     };
     prioritize_protection(&mut inspection);
+    if inspection.denial.is_none()
+        && let Some(reason) = inspection
+            .claude_git
+            .take()
+            .and_then(claude_git::Check::denial)
+    {
+        inspection.effect(EffectRecord::SandboxedGitWrite);
+        inspection.denial = Some(reason);
+    }
     if let Some(reason) = inspection.denial {
         let recovery = recovery(context, cwd, &reason.effect);
         return Evaluation {

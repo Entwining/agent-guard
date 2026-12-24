@@ -122,6 +122,7 @@ pub(super) fn infer_listing(
         effects.gaps.extend(result.gaps);
         effects.code.extend(result.code);
         effects.inline |= result.inline;
+        effects.git_write |= result.git_write;
     }
 }
 

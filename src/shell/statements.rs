@@ -285,6 +285,7 @@ pub(super) struct Scope {
     inherited_unset: bool,
     /// An outer `xargs` may rewrite the code this scope runs.
     respelled: bool,
+    in_tool_shell: bool,
 }
 
 #[derive(Clone, PartialEq, Eq)]

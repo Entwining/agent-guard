@@ -158,6 +158,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             nested,
             shown: false,
             respelled: false,
+            in_tool_shell: scope.in_tool_shell,
         };
         let emitted = self.output.script.commands.len();
         let command = self.emit(command, scope);
@@ -172,6 +173,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             executed_output = Some(output);
         }
         if let Some(source) = resolved.source {
+            scope.in_tool_shell = command.in_tool_shell;
             self.isolated_source(&source, scope, depth + 1)?;
         }
         if let Some(output) = self.command_stdin_source(

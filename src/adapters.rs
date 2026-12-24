@@ -41,6 +41,15 @@ pub struct CanonicalEvent {
     pub input: Value,
 }
 
+impl CanonicalEvent {
+    pub(crate) fn claude_requests_sandbox(&self) -> bool {
+        self.input
+            .get("dangerouslyDisableSandbox")
+            .and_then(Value::as_bool)
+            != Some(true)
+    }
+}
+
 fn malformed() -> CheckError {
     CheckError {
         kind: CheckErrorKind::MalformedInput,

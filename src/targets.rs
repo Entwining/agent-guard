@@ -53,6 +53,8 @@ pub struct Effects {
     pub dump: bool,
     pub process_environment: bool,
     pub bare_stash_restore: bool,
+    pub(crate) git_write: bool,
+    pub(crate) git_context: bool,
     /// The block ID that makes the program end the Rex session holding it.
     pub session_kill_by_block_id: Option<String>,
     pub(crate) workflow: Option<String>,

@@ -149,6 +149,7 @@ impl Fixture {
             credential_dirs: declaration.dirs,
             declaration_paths: declaration.paths,
             workflow_rules: declaration.rules,
+            claude_sandbox_git: false,
             config_dirs,
             shell_observation_entries: Cell::new(0),
         }

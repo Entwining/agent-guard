@@ -115,6 +115,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     nested: context.1,
                     shown: false,
                     respelled: false,
+                    in_tool_shell: scope.in_tool_shell,
                 },
                 &scope.directory.current.render(),
                 self.frontend.host,

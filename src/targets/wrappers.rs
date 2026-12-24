@@ -9,6 +9,7 @@ pub(super) fn child(command: &CommandRecord, argv: &[Word], cwd: &str) -> Comman
         cwd: cwd.to_owned(),
         shell_cwd: cwd.to_owned(),
         nested: command.nested,
+        in_tool_shell: command.in_tool_shell,
         shown: command.shown,
         respelled: command.respelled || command.handoff.is_some(),
         program: (!argv.is_empty()).then_some(0),
@@ -62,6 +63,7 @@ fn merge_effects(effects: &mut Effects, result: Effects) {
     effects.dump |= result.dump;
     effects.process_environment |= result.process_environment;
     effects.bare_stash_restore |= result.bare_stash_restore;
+    effects.git_write |= result.git_write;
     if effects.session_kill_by_block_id.is_none() {
         effects.session_kill_by_block_id = result.session_kill_by_block_id;
     }
