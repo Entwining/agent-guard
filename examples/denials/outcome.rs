@@ -114,7 +114,9 @@ fn contains_tokens(text: &str, span: &[String]) -> bool {
 }
 
 /// The commands and options a denial message offers as alternatives, as
-/// token sequences; paths it names as examples are left out.
+/// token sequences; paths it names as examples are left out. A span ends at
+/// its first placeholder, such as `<file>`, which stands for the caller's
+/// own word.
 fn advice_spans(result: &str) -> Vec<Vec<String>> {
     let message = result
         .rsplit_once("Triggered by `")
@@ -127,6 +129,7 @@ fn advice_spans(result: &str) -> Vec<Vec<String>> {
             !span.starts_with(['~', '/']) && !(span.contains('/') && !span.contains(' '))
         })
         .map(|span| {
+            let span = span.split('<').next().unwrap_or(span);
             let words = tokens(span);
             let keep = if span.starts_with('-') {
                 1
@@ -183,4 +186,26 @@ fn seconds(ts: &str) -> Option<f64> {
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
     Some(days as f64 * 86_400.0 + h * 3_600.0 + min * 60.0 + s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_call_that_fills_an_advised_placeholder_follows_the_advice() {
+        let row = json!({
+            "input": r#"{"command":"printenv"}"#,
+            "result": "[policy:agent-guard/variable_dump] DENIED: Read one variable with `printenv <NAME>`. Triggered by `printenv`.",
+            "ts": "2026-12-01T00:00:00Z",
+            "next": [
+                {"id": 2, "kind": "tool_call", "tool": "Bash", "text": r#"{"command":"printenv EDITOR"}"#},
+                {"id": 3, "kind": "tool_result", "call": 2, "ok": 1, "ts": "2026-12-01T00:00:05Z"},
+            ],
+        });
+        let outcome = classify(&row, Some("printenv"), "/synthetic/home");
+        assert_eq!(outcome.kind, "followed_advice");
+        assert_eq!(outcome.calls, Some(1));
+    }
 }
