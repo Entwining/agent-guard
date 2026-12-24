@@ -240,27 +240,10 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             let program = &words[index];
             if program.expands
                 || !program.vars.is_empty()
-                || matches!(
-                    program.rsplit('/').next(),
-                    Some(
-                        "cd" | "pushd"
-                            | "popd"
-                            | "read"
-                            | "set"
-                            | "unset"
-                            | "export"
-                            | "local"
-                            | "declare"
-                            | "typeset"
-                            | "eval"
-                            | "source"
-                            | "."
-                            | "break"
-                            | "continue"
-                            | "return"
-                            | "let"
-                    )
-                )
+                || program
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(shell::changes_shell_state)
                 || program == "printf" && words.get(index + 1).is_some_and(|w| w == "-v")
             {
                 return Ok(false);

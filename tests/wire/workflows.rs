@@ -186,6 +186,73 @@ fn records_include_gap_categories_without_submitted_values() {
 }
 
 #[test]
+fn claude_git_writes_keep_their_context_and_other_checks() {
+    let fixture = Fixture::new();
+    assert!(
+        rules(
+            &fixture,
+            br#"[{"command":["git","push"],"when":{"prefix":"production"}}]"#
+        )
+        .status
+        .success()
+    );
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../fixtures/claude-sandbox-git.json")).unwrap();
+    for row in cases {
+        let event = json!({"tool_name":"Bash","tool_input":row["input"]});
+        let mut command = Command::new(CHECKER);
+        command
+            .env_clear()
+            .env("HOME", &fixture.home)
+            .current_dir(&fixture.project)
+            .args(["--runtime", "claude", "--claude-sandbox-git"]);
+        let output = run(command, &serde_json::to_vec(&event).unwrap());
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(output.stdout.is_empty(), "{row}");
+        if let Some(id) = row["reason"].as_str() {
+            assert_eq!(output.status.code(), Some(2), "{row}");
+            assert!(
+                error.starts_with(&format!("[policy:agent-guard/{id}] ")),
+                "{row}: {error}"
+            );
+            assert_eq!(
+                error.contains("dangerouslyDisableSandbox"),
+                id == "keep_git_context",
+                "{row}"
+            );
+        } else {
+            assert!(
+                output.status.success() && error.is_empty(),
+                "{row}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn claude_git_check_requires_its_hook_option_and_runtime() {
+    let fixture = Fixture::new();
+    assert!(
+        hook(&fixture, "claude", "git push | tail")
+            .0
+            .status
+            .success()
+    );
+    let mut command = Command::new(CHECKER);
+    command
+        .env_clear()
+        .env("HOME", &fixture.home)
+        .current_dir(&fixture.project)
+        .args(["--runtime", "pi", "--claude-sandbox-git"]);
+    let output = run(
+        command,
+        br#"{"tool_name":"Bash","tool_input":{"command":"true"}}"#,
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stderr.starts_with(b"[error:agent-guard/usage]"));
+}
+
+#[test]
 fn invalid_rules_block_until_replaced_and_agents_cannot_replace_them() {
     let fixture = Fixture::new();
     for bytes in [

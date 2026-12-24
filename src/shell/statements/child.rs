@@ -49,6 +49,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
         child.captured = scope.captured;
         child.output_fds = scope.output_fds.clone();
         child.respelled = scope.respelled || !command.exact_argv();
+        child.in_tool_shell = command.in_tool_shell;
         if destination::output_diverted(command) {
             child.capture_output();
         }

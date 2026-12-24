@@ -4,6 +4,8 @@
     {"class": "policy", "kind": "ResourceChange", "id": "resource_change", "entry": true},
     {"class": "policy", "kind": "Declaration", "id": "declaration_change", "entry": true},
     {"class": "policy", "kind": "BareStashRestore", "id": "bare_stash_restore", "entry": true},
+    {"class": "policy", "kind": "SplitGitWrite", "id": "split_git_write", "entry": true},
+    {"class": "policy", "kind": "KeepGitContext", "id": "keep_git_context", "entry": true},
     {"class": "policy", "kind": "Workflow", "id": "workflow", "entry": true},
     {"class": "policy", "kind": "SessionKillByBlockId", "id": "session_kill_by_block_id", "entry": true},
     {"class": "policy", "kind": "AppData", "id": "app_data", "entry": true},

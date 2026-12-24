@@ -130,6 +130,20 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             && let Some(input) = &scope.pipeline_input
         {
             let candidates = self.flow.candidates(input)?;
+            // Only a proven shell reading its standard input as code makes
+            // that code's output the command's.
+            let proven = command.unproven.is_none()
+                && command.program.is_some_and(|index| {
+                    command.argv[index].exact().is_some_and(|program| {
+                        crate::targets::shell_invocation(
+                            program.rsplit('/').next().unwrap_or(program),
+                            &command.argv[index + 1..],
+                        )
+                        .is_some_and(|invocation| {
+                            invocation.source == crate::targets::ShellSource::Stdin
+                        })
+                    })
+                });
             if candidates.iter().all(|candidate| !candidate.unknown) {
                 for record in &mut self.output.script.commands[emitted..emitted_end] {
                     record.stdin = Stdin::Shell;
@@ -167,6 +181,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                                 }
                             }
                             let mut child = self.shell_child(&record, scope, prior, environment);
+                            child.in_tool_shell &= proven;
                             child.pipeline_input = None;
                             child.stdin_id = self.flow.channel();
                             child.flow_guard = Rc::new(candidate.guard.clone());
@@ -180,20 +195,6 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     }
                 }
             }
-            // Only a proven shell reading its standard input as code makes
-            // that code's output the command's.
-            let proven = command.unproven.is_none()
-                && command.program.is_some_and(|index| {
-                    command.argv[index].exact().is_some_and(|program| {
-                        crate::targets::shell_invocation(
-                            program.rsplit('/').next().unwrap_or(program),
-                            &command.argv[index + 1..],
-                        )
-                        .is_some_and(|invocation| {
-                            invocation.source == crate::targets::ShellSource::Stdin
-                        })
-                    })
-                });
             return Ok(proven.then(|| self.flow.outputs(&results, true)));
         }
         Ok(None)
@@ -213,12 +214,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 .chain(crate::targets::list_file_sources(command));
             for stream in streams {
                 for output in &stream.known {
-                    for input in shell::pipeline::xargs_here_input(command, output) {
-                        self.source(
-                            &input.source,
-                            &mut Scope::for_host(self.frontend.host, &input.cwd),
-                            depth + 1,
-                        )?;
+                    for input in &shell::pipeline::xargs_here_input(command, output) {
+                        self.replay_xargs(input, depth)?;
                     }
                 }
             }
@@ -227,12 +224,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     redirect.direction,
                     crate::record::Direction::Heredoc | crate::record::Direction::Herestring
                 ) {
-                    for input in shell::pipeline::xargs_here_input(command, &redirect.target) {
-                        self.source(
-                            &input.source,
-                            &mut Scope::for_host(self.frontend.host, &input.cwd),
-                            depth + 1,
-                        )?;
+                    for input in &shell::pipeline::xargs_here_input(command, &redirect.target) {
+                        self.replay_xargs(input, depth)?;
                     }
                 }
             }

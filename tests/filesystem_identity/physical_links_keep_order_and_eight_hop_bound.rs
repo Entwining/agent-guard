@@ -116,6 +116,7 @@ fn injected_host_catalog_reaches_all_consumer_boundaries() {
                 zsh_executor: consumer != Consumer::Pi,
                 config_dirs: Vec::new(),
                 workflow_rules: Vec::new(),
+                claude_sandbox_git: false,
                 credential_dirs: Vec::new(),
                 declaration_paths: Vec::new(),
                 shell_observation_entries: std::cell::Cell::new(0),

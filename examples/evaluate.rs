@@ -94,6 +94,7 @@ pub(crate) fn request(value: &Value) -> Result<Request, &'static str> {
             zsh_executor: boolean(metadata, "zsh_executor", consumer != Consumer::Pi)?,
             config_dirs: Vec::new(),
             workflow_rules: Vec::new(),
+            claude_sandbox_git: false,
             credential_dirs: Vec::new(),
             declaration_paths: Vec::new(),
             shell_observation_entries: Cell::new(0),

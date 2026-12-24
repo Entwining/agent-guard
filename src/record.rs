@@ -4,15 +4,8 @@ mod config;
 mod gaps;
 pub mod stream;
 
-pub use config::{ConfigDir, ConfigVariable};
+pub use config::{ConfigDir, ConfigVariable, HostFacts};
 pub use gaps::{Gap, nonempty_text, union_gaps};
-
-#[derive(Clone, Copy)]
-pub struct HostFacts<'a> {
-    pub home: &'a str,
-    pub user: Option<&'a str>,
-    pub config_dirs: &'a [ConfigDir],
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Word {
@@ -387,6 +380,9 @@ pub struct Command {
     pub stdin: Stdin,
     pub pipeline: Option<PipelineStage>,
     pub nested: bool,
+    /// The shell runs this code here. Rex runs it elsewhere, and stdin to a
+    /// named script is inspected conservatively even when it is only data.
+    pub in_tool_shell: bool,
     /// Whether the program receives exactly its recorded words and
     /// everything it prints on standard output provably reaches the tool
     /// result or nothing, passing at most through programs that only display
@@ -398,6 +394,10 @@ pub struct Command {
     pub respelled: bool,
 }
 impl Command {
+    pub(crate) fn launches_terminal(&self) -> bool {
+        self.wrappers.iter().any(|wrapper| wrapper == "rex")
+    }
+
     /// Whether the program receives exactly the words in `argv`: no `xargs`
     /// adds or replaces any, and every word keeps a known position and
     /// count.

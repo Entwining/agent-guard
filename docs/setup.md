@@ -55,6 +55,16 @@ Merge the following [Claude Code `PreToolUse` hook](https://code.claude.com/docs
 
 Start a new Claude Code session after saving. This matcher covers the named shell, file, and search tools; another tool needs its own matching handler if it should be checked.
 
+### Avoid partial Git writes in Claude Code
+
+If you exclude plain `git` from Claude Code's sandbox, a pipe or a preceding `cd` can put the whole call back in the sandbox. A checkout can then stop halfway at a read-only file. Add `--claude-sandbox-git` to the Claude Code hook command above to refuse these calls before they run. Install a version that supports this flag first. Earlier versions block unknown options. Leave the flag off for other runtimes.
+
+The check covers `switch`, `checkout`, `rebase`, `merge`, `pull`, `reset`, `cherry-pick`, `revert`, `am`, `restore`, `push` and `stash`, except `stash list`, `stash show` and `rebase --show-current-patch`. Submit plain Git commands alone or in a list joined by newlines, `;`, `&&` or `||`. Only `LANG`, `TERM` and `NODE_ENV` assignments and a trailing `2>&1` are exempt. Check output in a separate call instead of piping a write to `tail`.
+
+Keep the repository, arguments, environment and input of the authorized operation. When a wrapper, an assignment, `cd`, `-C`, `-c`, `--git-dir`, `--work-tree` or a patch fed to `git am` matters, request review of the operation with `dangerouslyDisableSandbox: true`. This skips only this check. The guard neither grants permission nor determines whether the runtime actually enables its sandbox. Unrecognized commands and syntax retain the usual coverage limits.
+
+The check follows writes in the calling shell, including code piped to `bash -s`. It skips commands that Rex starts in a separate terminal and text piped to a named script such as `bash check.sh`. The other guard checks still apply. Submit a local write separately from a Rex launch.
+
 ## Register Codex
 
 Use a [managed `PreToolUse` hook](https://learn.chatgpt.com/docs/hooks) in macOS's [system requirements file](https://learn.chatgpt.com/docs/enterprise/managed-configuration), `/etc/codex/requirements.toml`. Merge these tables with existing requirements rather than replacing the file. This registration requires Codex 0.173.0 or later. A hook exit code of `2` blocks the call; `onFailure = "block"` also blocks it if the guard cannot start, reaches the hook timeout, or exits with an unexpected code.
@@ -254,6 +264,8 @@ The ID names the checked condition. A condition that can block in more than one 
 | `resource_change` | policy | Moving or hard-linking protected content to an unprotected name |
 | `declaration_change` | policy | Creating, writing, moving or removing the [credential directory declaration](#declare-credential-directories) or [workflow rules](#workflow-rules) |
 | `bare_stash_restore` | policy | Running `git stash pop` or `git stash apply` without naming an entry |
+| `split_git_write` | policy | A Git write combined with other commands or shell syntax under `--claude-sandbox-git` |
+| `keep_git_context` | policy | A Git write whose directory, arguments or environment may require review under `--claude-sandbox-git` |
 | `workflow` | policy | A user-declared workflow rule matched the command |
 | `session_kill_by_block_id` | policy | Giving `rex kill` or `rex session kill` a block ID, which ends the whole session that holds the block |
 | `app_data` | policy | Reading a protected macOS app-data directory |

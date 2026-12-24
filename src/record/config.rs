@@ -64,3 +64,10 @@ pub struct ConfigDir {
     pub variable: ConfigVariable,
     pub path: String,
 }
+
+#[derive(Clone, Copy)]
+pub struct HostFacts<'a> {
+    pub home: &'a str,
+    pub user: Option<&'a str>,
+    pub config_dirs: &'a [ConfigDir],
+}

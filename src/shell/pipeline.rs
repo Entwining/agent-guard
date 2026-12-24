@@ -3,6 +3,7 @@ use crate::record::{Command, Handoff, WalkRun, Word};
 pub(super) struct InputSource {
     pub source: String,
     pub cwd: String,
+    pub in_tool_shell: bool,
 }
 
 pub(super) fn unescape(text: &str, operand: bool) -> String {
@@ -184,6 +185,7 @@ pub(super) fn xargs_commands(command: &Command, items: &[String]) -> Vec<InputSo
         .map(|source| InputSource {
             source,
             cwd: command.cwd.clone(),
+            in_tool_shell: command.in_tool_shell,
         })
         .collect()
 }

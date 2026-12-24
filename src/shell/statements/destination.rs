@@ -168,7 +168,7 @@ impl Scope {
 /// `script` also copies it into a file, and Rex runs the command in a
 /// terminal of its own.
 pub(super) fn output_diverted(command: &Command) -> bool {
-    command.wrappers.iter().any(|wrapper| wrapper == "rex")
+    command.launches_terminal()
         || command
             .wrapper_files
             .iter()

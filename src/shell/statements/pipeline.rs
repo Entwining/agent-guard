@@ -11,6 +11,17 @@ struct Pipe {
 }
 
 impl<'a, 'b> Evaluator<'a, 'b> {
+    pub(super) fn replay_xargs(
+        &mut self,
+        input: &shell::pipeline::InputSource,
+        depth: usize,
+    ) -> Result<(), CheckError> {
+        let mut scope = Scope::for_host(self.frontend.host, &input.cwd);
+        scope.in_tool_shell = input.in_tool_shell;
+        self.source(&input.source, &mut scope, depth + 1)?;
+        Ok(())
+    }
+
     /// Evaluates stages as the left-nested `(a | b) | c` they denote: each pipe's
     /// producer scope encloses the pipes before it. Keeping the pipes in a list
     /// stops stack depth from growing with the stage count.
@@ -69,12 +80,8 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 self.output.script.commands[pipe.start..].split_at_mut(middle - pipe.start);
             shell::pipeline::mark_walked_input(left, right);
             let sources = shell::pipeline::xargs_replacements(left, right);
-            for input in sources {
-                self.source(
-                    &input.source,
-                    &mut Scope::for_host(self.frontend.host, &input.cwd),
-                    depth + 1,
-                )?;
+            for input in &sources {
+                self.replay_xargs(input, depth)?;
             }
             let outer = pipes
                 .last_mut()

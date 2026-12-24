@@ -223,6 +223,7 @@ impl Inspection<'_> {
         source: &str,
         cwd: &str,
         depth: usize,
+        in_tool_shell: bool,
     ) -> Result<(), CheckError> {
         crate::check_deadline(self.deadline)?;
         if depth > crate::limits::MAX_NESTING {
@@ -277,9 +278,13 @@ impl Inspection<'_> {
         for value in observation.gaps {
             self.gap(value);
         }
+        if let Some(git) = &mut self.claude_git {
+            git.compound |= observation.compound || depth > 0;
+        }
         let mut pipes = Pipes::default();
-        for (command_index, command) in observation.script.commands.into_iter().enumerate() {
+        for (command_index, mut command) in observation.script.commands.into_iter().enumerate() {
             crate::check_deadline(self.deadline)?;
+            command.in_tool_shell &= in_tool_shell;
             self.inspect_command(command_index, &command, &mut pipes, depth)?;
         }
         // A credential printed by a pipeline's last stage, or into a stage
@@ -398,7 +403,7 @@ impl Inspection<'_> {
             }
         }
         self.secret_output(&effects, program);
-        self.apply_workflows(&mut effects, program);
+        self.apply_workflows(command, &mut effects, program);
         // Advice has shared public wording and cannot override protection.
         for (applies, advice) in [
             (effects.replace_advice, Advice::RgReplace),
@@ -424,7 +429,7 @@ impl Inspection<'_> {
             )?;
         }
         for code in effects.code {
-            self.shell(&code, cwd, depth + 1)?;
+            self.shell(&code, cwd, depth + 1, command.in_tool_shell)?;
         }
         Ok(())
     }

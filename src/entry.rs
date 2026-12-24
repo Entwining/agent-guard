@@ -21,11 +21,17 @@ pub const CHECKER_TIMEOUT: Duration = Duration::from_millis(2500);
 /// The whole call, from entry to verdict, well inside every consumer's hook timeout.
 pub const ENTRY_TIMEOUT: Duration = Duration::from_millis(2800);
 
-fn options(args: &[String]) -> Option<(Consumer, String)> {
+fn options(args: &[String]) -> Option<(Consumer, String, bool)> {
     let mut runtime = "";
     let mut cwd = "";
+    let mut claude_sandbox_git = false;
     let mut index = 0;
     while index < args.len() {
+        if args[index] == "--claude-sandbox-git" {
+            claude_sandbox_git = true;
+            index += 1;
+            continue;
+        }
         let (key, value) = if let Some(pair) = args[index].split_once('=') {
             pair
         } else {
@@ -51,7 +57,8 @@ fn options(args: &[String]) -> Option<(Consumer, String)> {
         "agy" => Consumer::Agy,
         _ => return None,
     };
-    (!cwd.is_empty()).then(|| (consumer, cwd.to_owned()))
+    (!cwd.is_empty() && (!claude_sandbox_git || consumer == Consumer::Claude))
+        .then(|| (consumer, cwd.to_owned(), claude_sandbox_git))
 }
 
 pub fn check(
@@ -71,7 +78,7 @@ fn check_event(
     mut decision: Option<&mut Decision>,
 ) -> i32 {
     let deadline = Instant::now() + CHECKER_TIMEOUT;
-    let Some((consumer, cwd)) = options(args) else {
+    let Some((consumer, cwd, claude_sandbox_git)) = options(args) else {
         // A misregistered hook blocks every call with this text as its reason.
         let _ = writeln!(
             error,
@@ -109,6 +116,7 @@ fn check_event(
                 user: std::env::var("USER").ok(),
                 config_dirs,
                 workflow_rules: declaration.rules,
+                claude_sandbox_git,
                 credential_dirs: declaration.dirs,
                 declaration_paths: declaration.paths,
                 cwd,

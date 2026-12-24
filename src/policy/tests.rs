@@ -24,6 +24,7 @@ fn unchanged_resource_domains_share_broad_root_checks() {
         zsh_executor: true,
         config_dirs: Vec::new(),
         workflow_rules: Vec::new(),
+        claude_sandbox_git: false,
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
@@ -42,6 +43,7 @@ fn unchanged_resource_domains_share_broad_root_checks() {
             broad_trigger: None,
             session_kill_trigger: None,
             workflow_trigger: None,
+            claude_git: None,
             advice: Vec::new(),
             effects: Vec::new(),
             source_entries: 0,
@@ -49,7 +51,7 @@ fn unchanged_resource_domains_share_broad_root_checks() {
             deadline: None,
         };
         inspection
-            .shell(&"ssh host public*;".repeat(size), &context.cwd, 0)
+            .shell(&"ssh host public*;".repeat(size), &context.cwd, 0, true)
             .unwrap();
         assert_eq!(inspection.broad_root_queries, size, "size={size}");
         assert!(inspection.denial.is_none() && inspection.gaps.is_empty());
@@ -66,6 +68,7 @@ fn inspection_recursion_frontier_is_independent_of_delimiter_depth() {
         zsh_executor: true,
         config_dirs: Vec::new(),
         workflow_rules: Vec::new(),
+        claude_sandbox_git: false,
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
@@ -83,19 +86,25 @@ fn inspection_recursion_frontier_is_independent_of_delimiter_depth() {
         broad_trigger: None,
         session_kill_trigger: None,
         workflow_trigger: None,
+        claude_git: None,
         advice: Vec::new(),
         effects: Vec::new(),
         source_entries: 0,
         broad_root_queries: 0,
         deadline: None,
     };
-    inspection.shell("true", &context.cwd, 64).unwrap();
+    inspection.shell("true", &context.cwd, 64, true).unwrap();
     assert_eq!(context.shell_observation_entries.get(), 1);
     assert_eq!(
-        inspection.shell("true", &context.cwd, 65).unwrap_err().kind,
+        inspection
+            .shell("true", &context.cwd, 65, true)
+            .unwrap_err()
+            .kind,
         CheckErrorKind::ResourceLimit
     );
-    inspection.shell("sh -c true", &context.cwd, 64).unwrap();
+    inspection
+        .shell("sh -c true", &context.cwd, 64, true)
+        .unwrap();
     assert_eq!(context.shell_observation_entries.get(), 2);
 }
 
@@ -109,6 +118,7 @@ fn literal_eval_bodies_are_observed_once_in_their_scope() {
         zsh_executor: true,
         config_dirs: Vec::new(),
         workflow_rules: Vec::new(),
+        claude_sandbox_git: false,
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
@@ -127,6 +137,7 @@ fn literal_eval_bodies_are_observed_once_in_their_scope() {
             broad_trigger: None,
             session_kill_trigger: None,
             workflow_trigger: None,
+            claude_git: None,
             advice: Vec::new(),
             effects: Vec::new(),
             source_entries: 0,
@@ -134,7 +145,12 @@ fn literal_eval_bodies_are_observed_once_in_their_scope() {
             deadline: None,
         };
         inspection
-            .shell(&format!("{}cat .env", "eval ".repeat(n)), &context.cwd, 0)
+            .shell(
+                &format!("{}cat .env", "eval ".repeat(n)),
+                &context.cwd,
+                0,
+                true,
+            )
             .unwrap();
         assert_eq!(
             inspection.denial.as_ref().unwrap().rule,
@@ -164,6 +180,7 @@ fn catalog_initialization_fault_blocks_supported_request() {
         zsh_executor: true,
         config_dirs: Vec::new(),
         workflow_rules: Vec::new(),
+        claude_sandbox_git: false,
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),

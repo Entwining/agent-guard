@@ -13,6 +13,28 @@ use crate::{CheckError, CheckErrorKind, CoverageGap, limits::MAX_NESTING};
 use std::ops::Range;
 use std::rc::Rc;
 
+pub(crate) fn changes_shell_state(program: &str) -> bool {
+    matches!(
+        program,
+        "cd" | "pushd"
+            | "popd"
+            | "read"
+            | "set"
+            | "unset"
+            | "export"
+            | "local"
+            | "declare"
+            | "typeset"
+            | "eval"
+            | "source"
+            | "."
+            | "break"
+            | "continue"
+            | "return"
+            | "let"
+    )
+}
+
 #[derive(Debug, Clone)]
 enum WordSyntax {
     ProcessInput(Box<ProcessInput>),
@@ -115,6 +137,7 @@ pub use crate::record::{Command as CommandRecord, Redirect, Word};
 
 #[derive(Debug, Default)]
 pub struct Observation {
+    pub(crate) compound: bool,
     #[cfg(test)]
     logical_guard_visits: usize,
     #[cfg(test)]

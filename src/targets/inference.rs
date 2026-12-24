@@ -110,7 +110,7 @@ pub(super) fn infer_at(
     infer_cwd(cwd_program, cwd, &mut effects);
     // A program Rex starts writes to the terminal Rex opens, not to the
     // shell's redirections or pipe.
-    if command.wrappers.iter().any(|w| w == "rex") {
+    if command.launches_terminal() {
         effects.variable_stdout_only = false;
     }
     effects

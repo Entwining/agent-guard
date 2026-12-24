@@ -171,9 +171,13 @@ fn infer_subcommand(
 }
 
 fn bind_subcommand(sub: &Word, args: &[Word], effects: &mut Effects) -> crate::options::Binding {
-    if sub.exact() == Some("stash")
-        && matches!(args.first().and_then(Word::exact), Some("pop" | "apply"))
-    {
+    let name = sub.exact();
+    let stash = if name == Some("stash") {
+        args.first().and_then(Word::exact)
+    } else {
+        None
+    };
+    let binding = if matches!(stash, Some("pop" | "apply")) {
         // Conflict labels on apply take values. Only a second operand after
         // the action names a stash entry.
         const RESTORE: Grammar = Grammar {
@@ -187,9 +191,20 @@ fn bind_subcommand(sub: &Word, args: &[Word], effects: &mut Effects) -> crate::o
         let binding = crate::options::bind(args, &RESTORE);
         effects.bare_stash_restore |=
             binding.operands == [0] && !binding.has("-h") && !binding.has("--help");
-        return binding;
-    }
-    crate::options::bind(args, subcommand_options(sub.as_str()))
+        binding
+    } else {
+        crate::options::bind(args, subcommand_options(sub.as_str()))
+    };
+    effects.git_write |= match name {
+        Some("stash") => !matches!(stash, Some("list" | "show")),
+        Some("rebase") => !binding.has("--show-current-patch"),
+        Some(
+            "switch" | "checkout" | "merge" | "pull" | "reset" | "cherry-pick" | "revert" | "am"
+            | "restore" | "push",
+        ) => true,
+        _ => false,
+    };
+    binding
 }
 
 /// The `git log` options that print commit metadata and nothing derived from
@@ -265,6 +280,11 @@ fn global_options(
     let mut index = 0;
     let mut base = cwd.to_owned();
     while let Some(arg) = args.get(index).filter(|arg| arg.starts_with('-')) {
+        effects.git_context |= arg.starts_with("-C")
+            || arg.starts_with("-c")
+            || matches!(arg.as_str(), "--git-dir" | "--work-tree")
+            || arg.starts_with("--git-dir=")
+            || arg.starts_with("--work-tree=");
         if effects.unproven.is_none() && arg.option_unknown() {
             effects.unproven = Some(index);
         }
@@ -341,6 +361,14 @@ fn global_options(
 /// keep the operand roles.
 fn subcommand_options(sub: &str) -> &'static Grammar {
     match sub {
+        "rebase" => {
+            &const {
+                Grammar {
+                    flags: "--show-current-patch",
+                    ..Grammar::partial(Syntax::Getopt, &[])
+                }
+            }
+        }
         "config" => &const { Grammar::partial(Syntax::Getopt, &[("-f --file --blob", Read)]) },
         "blame" => &const { Grammar::partial(Syntax::Getopt, &[("--contents", Read)]) },
         "commit" => {

@@ -55,6 +55,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
     ) -> Result<Output, CheckError> {
         let mut outputs = Vec::new();
         let mut stopped = Vec::new();
+        self.output.compound |= !matches!(statement, Statement::Binary(..));
         match statement {
             Statement::Redirected(redirects, body) => {
                 outputs.push(self.redirected_statement(
@@ -184,6 +185,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     nested,
                     shown: false,
                     respelled: false,
+                    in_tool_shell: scope.in_tool_shell,
                 },
                 scope,
             );

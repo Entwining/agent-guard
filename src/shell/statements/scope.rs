@@ -63,6 +63,7 @@ impl Scope {
             relative_glob_moves: 0,
             inherited_unset: false,
             respelled: false,
+            in_tool_shell: true,
         }
     }
     pub fn isolated(&self) -> Self {
