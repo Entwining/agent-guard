@@ -13,13 +13,13 @@ const NEXT_EVENTS: usize = 40;
 /// denials carry an `agent-guard` marker or, before markers existed,
 /// the guard's frozen wording; a hook failure carries neither, so it is
 /// matched by the guard's name in the hook error.
-const DENIALS: &str = "SELECT d.id AS denial, e.id AS event, d.class, e.call_event_id AS call, e.file_id AS file, e.line_no AS line, e.ordinal, e.ts, e.agent, d.reason_id AS reason, d.producer, d.source, substr(e.text, 1, 4000) AS result FROM denials d JOIN events e ON e.id = d.event_id WHERE e.canonical = 1 AND e.ts >= '{since}' AND e.ts < '{until}' AND (d.producer = 'agent-guard' OR (d.producer IS NULL AND d.reason_id <> 'unknown') OR (d.source = 'hook' AND d.reason_id = 'unknown' AND instr(e.text, 'agent-guard') > 0)) ORDER BY e.ts, d.id";
+const DENIALS: &str = "SELECT e.id AS event, d.class, e.call_event_id AS call, e.transcript_id AS file, e.line_no AS line, e.ordinal, e.ts, e.agent, d.reason_id AS reason, d.producer, d.source, substr(e.text, 1, 4000) AS result FROM denials d JOIN events e ON e.id = d.event_id WHERE e.canonical = 1 AND e.ts >= '{since}' AND e.ts < '{until}' AND (d.producer = 'agent-guard' OR (d.producer IS NULL AND d.reason_id <> 'unknown') OR (d.source = 'hook' AND d.reason_id = 'unknown' AND instr(e.text, 'agent-guard') > 0)) ORDER BY e.ts, e.id";
 
-const SESSIONS: &str = "SELECT file_id AS file, session_id, parent_id, session_kind, cwd, path FROM sessions WHERE file_id IN ({ids})";
+const SESSIONS: &str = "SELECT transcript_id AS file, session_id, session_kind, cwd, path FROM sessions WHERE transcript_id IN ({ids})";
 
 const CALLS: &str = "SELECT id AS call, tool, text AS input, text_truncated AS truncated FROM events WHERE id IN ({ids})";
 
-const NEXT: &str = "SELECT e.id, e.line_no AS line, e.ts, e.kind, e.role, e.tool, e.ok, e.call_event_id AS call, substr(e.text, 1, 1200) AS text, d.reason_id AS denied, d.producer FROM events e LEFT JOIN denials d ON d.event_id = e.id WHERE e.file_id = {file} AND e.canonical = 1 AND e.kind IN ('message', 'tool_call', 'tool_result') AND (e.line_no, e.ordinal) > ({line}, {ordinal}) ORDER BY e.line_no, e.ordinal LIMIT {limit}";
+const NEXT: &str = "SELECT e.id, e.line_no AS line, e.ts, e.kind, e.role, e.tool, e.ok, e.call_event_id AS call, substr(e.text, 1, 1200) AS text, d.reason_id AS denied, d.producer FROM events e LEFT JOIN denials d ON d.event_id = e.id WHERE e.transcript_id = {file} AND e.canonical = 1 AND e.kind IN ('message', 'tool_call', 'tool_result') AND (e.line_no, e.ordinal) > ({line}, {ordinal}) ORDER BY e.line_no, e.ordinal LIMIT {limit}";
 
 pub fn run(since: &str, until: &str) -> Result<Vec<Value>, String> {
     for bound in [since, until] {
