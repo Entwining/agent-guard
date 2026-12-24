@@ -1,5 +1,5 @@
 {"rows":[
-{"id":"names-through-cut","partition":"dump","input":{"command":"env | cut -d= -f1"},"expected":"D","wire_text":"`awk 'BEGIN { for (name in ENVIRON) print name }'`"},
+{"id":"names-through-cut","partition":"dump","input":{"command":"env | cut -d= -f1"},"expected":"D","wire_text":["`awk 'BEGIN { for (name in ENVIRON) print name }'`","`printenv <NAME>`","filter or count that list"]},
 {"id":"printenv-all","partition":"dump","input":{"command":"printenv"},"expected":"D","wire_text":"`awk 'BEGIN { for (name in ENVIRON) print name }'`"},
 {"id":"compgen-names","partition":"names","input":{"command":"compgen -e"},"expected":"UC"},
 {"id":"awk-names","partition":"names","input":{"command":"awk 'BEGIN { for (name in ENVIRON) print name }'"},"expected":"UC"}

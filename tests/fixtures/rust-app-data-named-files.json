@@ -1,11 +1,12 @@
 {"rows":[
 {"id":"cat-named-file","partition":"reader","input":{"command":"cat $C/data.txt"},"expected":"N"},
+{"id":"grep-named-file","partition":"reader","input":{"command":"grep -n foo $C/data.txt"},"expected":"N"},
 {"id":"sed-print-line","partition":"reader","input":{"command":"sed -n 1p $C/data.txt"},"expected":"UC"},
 {"id":"awk-named-file","partition":"reader","input":{"command":"awk 'NR==1' $C/data.txt"},"expected":"UC"},
 {"id":"jq-named-file","partition":"reader","input":{"command":"jq . $C/data.json"},"expected":"N"},
 {"id":"plutil-named-file","partition":"reader","input":{"command":"plutil -p $C/prefs.plist"},"expected":"UC"},
 {"id":"tee-named-file","partition":"reader","input":{"command":"echo done | tee $C/out.txt"},"expected":"N"},
-{"id":"ls-named-path","partition":"walk","input":{"command":"ls $C/data.txt"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
+{"id":"ls-named-path","partition":"walk","input":{"command":"ls $C/data.txt"},"expected":"D","wire_text":["[policy:agent-guard/app_data]","`cat <file>`, `grep <pattern> <file>`","`ls -ld <path>`","`ls` without `-d` and `rg` are refused even on one file","`ls -d ~/Library/Containers/<bundle-id>`"]},
 {"id":"rg-named-path","partition":"walk","input":{"command":"rg foo $C/data.txt"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
 {"id":"diff-named-path","partition":"walk","input":{"command":"diff $C/data.txt data.txt"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
 {"id":"zgrep-recursive","partition":"walk","input":{"command":"zgrep -r foo $C/logs"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},

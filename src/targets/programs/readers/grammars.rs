@@ -108,6 +108,12 @@ pub(super) const HEXDUMP: Grammar = Grammar {
 pub(super) const OPENSSL: Grammar =
     Grammar::partial(Syntax::Words, &[("-out -keyout -writerand", Write)]);
 
+// `x509` prints the certificate in its input, never a private key beside it.
+pub(super) const OPENSSL_X509: Grammar = Grammar::partial(
+    Syntax::Words,
+    &[("-out -keyout -writerand", Write), ("-in", Use)],
+);
+
 // The sqlite3 shell also accepts each option with two dashes.
 pub(super) const SQLITE3: Grammar = Grammar::partial(
     Syntax::Words,

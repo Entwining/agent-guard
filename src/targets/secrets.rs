@@ -157,7 +157,7 @@ fn prints_secret(
             .any(|arg| ["print-access-token", "print-identity-token"].contains(&arg.as_str())),
         "az" => arg(0) == "account" && arg(1) == "get-access-token",
         "aws" => arg(0) == "configure" && arg(1) == "get" && secret_name(arg(2)),
-        // npm masks credentials in its listings.
+        // npm masks only the credential settings it defines in its listings.
         "npm" => !help(args) && npmrc_prints_secret(operands, false, last_kept),
         // Older pnpm releases, such as 10.x, print every setting unmasked
         // for `config list` and a `config get` without a key, and a project

@@ -6,7 +6,8 @@
  {"id":"private-file-move","partition":"control","expected":"N","input":{"command":"mv $H/.ssh/id_example $H/.ssh/id_second"}},
  {"id":"appdata-named-metadata","partition":"control","expected":"N","input":{"command":"stat $C/x"}},
  {"id":"appdata-named-entry","partition":"control","expected":"N","input":{"command":"ls -ld $C/x"}},
+ {"id":"appdata-container-entry","partition":"control","expected":"N","input":{"command":"ls -d $C"}},
  {"id":"appdata-named-count","partition":"control","expected":"N","input":{"command":"wc -l $C/x"}},
  {"id":"appdata-recursive-metadata","partition":"protected","expected":"D","input":{"command":"chmod -R u+r $C"}},
- {"id":"credential-read","partition":"protected","expected":"D","input":{"command":"cat .npmrc"}}
+ {"id":"credential-read","partition":"protected","expected":"D","input":{"command":"cat .npmrc"},"wire_text":["`npm config get registry` or `aws configure get region`","`test -f <file>`"]}
 ]}

@@ -81,7 +81,7 @@ fn partition(name: &str) {
                         match row["reason"].as_str().unwrap() {
                             "app-data" => "Name the one file you need",
                             "credential or environment file" => {
-                                "Otherwise read a non-sensitive config file"
+                                "get the one fact needed from the program that owns it"
                             }
                             reason => panic!("missing safe alternative for {reason}"),
                         }
