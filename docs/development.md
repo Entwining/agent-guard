@@ -14,7 +14,7 @@ cargo install --locked --features cli cargo-about
 
 The install step of the [check workflow](../.github/workflows/check.yml) prints the versions CI uses; install those with `--version` when a local result differs from CI. `cargo deny` fetches the RustSec advisory database, so `make check` needs network access.
 
-CI runs `check` on Linux in the merge queue and for pull requests that change only root Markdown files, `docs/`, `VERSION` or the release instructions in `.agents/skills/release/SKILL.md`. All other pull requests run on macOS, including when CI cannot determine what changed. Tests that need macOS behavior are ignored on Linux, and every other test there needs `/usr/share/firmlinks` to exist; an empty file is enough.
+CI runs `check` on Linux in the merge queue and for pull requests that change only root Markdown files, `docs/`, `VERSION` or the release instructions in `.agents/skills/release/SKILL.md`. All other pull requests run on macOS, including when CI cannot determine what changed. GitHub cancels a macOS job that gets no runner, and `rerun-unacquired.yml` runs it again. Tests that need macOS behavior are ignored on Linux, and every other test there needs `/usr/share/firmlinks` to exist; an empty file is enough.
 
 ## Development checks
 
