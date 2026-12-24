@@ -3,7 +3,7 @@ use crate::record::{Effect::Name, Word};
 
 /// Rex's global options that take a value, from `rex kill --help`; `rex kill`
 /// and `rex session kill` add none of their own.
-const KILL: Grammar = Grammar {
+const GLOBAL: Grammar = Grammar {
     short: "h",
     flags: "--help",
     ..Grammar::partial(
@@ -12,16 +12,17 @@ const KILL: Grammar = Grammar {
     )
 };
 
-/// The first block ID among the sessions `rex kill` or `rex session kill`
-/// ends. Rex reads every session argument that starts with `block:` as a
-/// block ID, never as a label, and resolves it to the session that holds the
-/// block.
-pub(super) fn killed_by_block_id(args: &[Word]) -> Option<String> {
-    let binding = crate::options::bind(args, &KILL);
-    if binding.has("-h") || binding.has("--help") {
-        return None;
+pub(super) fn infer(args: &[Word], rules: &[super::Rule], effects: &mut super::Effects) {
+    let binding = crate::options::bind(args, &GLOBAL);
+    let operands = binding.operands.iter().map(|&index| &args[index]);
+    effects.check_workflow(rules, "rex", &operands);
+    if !binding.has("-h") && !binding.has("--help") {
+        effects.session_kill_by_block_id = killed_by_block_id(operands);
     }
-    let mut operands = binding.operands.iter().map(|&index| &args[index]);
+}
+
+// Rex resolves every block: argument as a block ID, never as a session label.
+fn killed_by_block_id<'a>(mut operands: impl Iterator<Item = &'a Word>) -> Option<String> {
     let mut command = operands.next()?.exact()?;
     if command == "session" {
         command = operands.next()?.exact()?;

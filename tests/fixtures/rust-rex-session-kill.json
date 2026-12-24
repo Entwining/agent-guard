@@ -1,5 +1,6 @@
 {"rows":[
 {"id":"kill","partition":"block-id","input":{"command":"rex kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":["[policy:agent-guard/session_kill_by_block_id]","ends the whole session","rex block close <block-id>","rex window close <window-id>","rex kill session:<id>","Triggered by `block:01a00000-0000-7000-8000-000000000001`."]},
+{"id":"first-kill","partition":"block-id","input":{"command":"rex kill block:first; rex kill block:second"},"expected":"D","wire_text":"Triggered by `block:first`."},
 {"id":"session-kill","partition":"block-id","input":{"command":"rex session kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
 {"id":"after-global-options","partition":"block-id","input":{"command":"rex -S devbox --timeout 5s --autostart=false kill block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"session_kill_by_block_id"},
 {"id":"beside-a-session","partition":"block-id","input":{"command":"rex kill session:01a00000-0000-7000-8000-000000000002 block:01a00000-0000-7000-8000-000000000001"},"expected":"D","wire_text":"Triggered by `block:01a00000-0000-7000-8000-000000000001`."},

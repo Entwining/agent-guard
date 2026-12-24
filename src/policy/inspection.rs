@@ -352,7 +352,12 @@ impl Inspection<'_> {
         depth: usize,
     ) -> Result<(), CheckError> {
         let cwd = &command.cwd;
-        let mut effects = targets::infer(command, &command.shell_cwd, self.context.host());
+        let mut effects = targets::infer_with_rules(
+            command,
+            &command.shell_cwd,
+            self.context.host(),
+            &self.context.workflow_rules,
+        );
         self.pipeline_content(command, &effects, pipes);
         for value in std::mem::take(&mut effects.gaps) {
             self.gap(value);
@@ -393,18 +398,7 @@ impl Inspection<'_> {
             }
         }
         self.secret_output(&effects, program);
-        if effects.bare_stash_restore {
-            self.effect(EffectRecord::BareStashRestore);
-            self.denial.get_or_insert_with(|| Reason {
-                effect: "restore the top entry of the shared Git stash list".into(),
-                rule: DenialRule::BareStashRestore,
-                trigger: program(),
-            });
-        }
-        if let Some(block) = effects.session_kill_by_block_id.take() {
-            self.effect(EffectRecord::SessionKillByBlockId);
-            self.session_kill_trigger.get_or_insert(block);
-        }
+        self.apply_workflows(&mut effects, program);
         // Advice has shared public wording and cannot override protection.
         for (applies, advice) in [
             (effects.replace_advice, Advice::RgReplace),

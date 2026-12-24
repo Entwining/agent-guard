@@ -14,6 +14,7 @@ fn check(deadline: Instant) -> Result<agent_guard_rust::Evaluation, agent_guard_
         user: None,
         zsh_executor: true,
         config_dirs: Vec::new(),
+        workflow_rules: Vec::new(),
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: Cell::new(0),

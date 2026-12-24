@@ -148,6 +148,7 @@ impl Fixture {
             zsh_executor: consumer != Consumer::Pi,
             credential_dirs: declaration.dirs,
             declaration_paths: declaration.paths,
+            workflow_rules: declaration.rules,
             config_dirs,
             shell_observation_entries: Cell::new(0),
         }

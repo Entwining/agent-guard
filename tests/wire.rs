@@ -46,3 +46,6 @@ pub mod tool_names_follow_go_case_folding;
 pub mod tool_names_follow_go_simple_rune_mapping;
 #[path = "wire/version_reports_the_release_owner.rs"]
 pub mod version_reports_the_release_owner;
+
+#[path = "wire/workflows.rs"]
+mod workflows;

@@ -83,7 +83,7 @@ pub(super) fn resolve(argv: &mut [Word], cwd: &str, host: HostFacts<'_>) -> Reso
     };
     let mut index = 0;
     while let Some(word) = argv.get(index) {
-        if !matches!(word.role, Role::Assign | Role::Precommand)
+        if !matches!(word.role, Role::Assign | Role::Precommand | Role::Wrapper)
             && super::statements::assignment(&word.raw).is_none()
             && word.raw != "nocorrect"
         {
@@ -124,6 +124,7 @@ pub(super) fn resolve(argv: &mut [Word], cwd: &str, host: HostFacts<'_>) -> Reso
         if argv[start].exact().is_none() {
             result.unproven.get_or_insert(start);
         }
+        argv[start].role = Role::Wrapper;
         result.wrappers.push(name);
         result.shell = false;
     }
@@ -136,7 +137,7 @@ pub(super) fn resolve(argv: &mut [Word], cwd: &str, host: HostFacts<'_>) -> Reso
     }
     if argv.iter().take(index.saturating_add(1)).any(|word| {
         word.cardinality_unknown
-            && !(matches!(word.role, Role::Assign | Role::Precommand)
+            && !(matches!(word.role, Role::Assign | Role::Precommand | Role::Wrapper)
                 && super::statements::assignment(&word.text).is_some())
     }) {
         result.gap = Some(crate::CoverageGap::UnsupportedShellSyntax);

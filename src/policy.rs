@@ -20,6 +20,7 @@ pub struct Context {
     pub home: String,
     pub user: Option<String>,
     pub config_dirs: Vec<crate::record::ConfigDir>,
+    pub workflow_rules: Vec<crate::workflow::Rule>,
     /// Absolute directories the consumer declares as credential
     /// directories; they only add protection.
     pub credential_dirs: Vec<String>,
@@ -187,6 +188,7 @@ fn inspect(
         appdata_reason: None,
         broad_trigger: None,
         session_kill_trigger: None,
+        workflow_trigger: None,
         advice: Vec::new(),
         effects: Vec::new(),
         #[cfg(test)]
@@ -219,6 +221,7 @@ struct Inspection<'a> {
     appdata_reason: Option<(DenialRule, String)>,
     broad_trigger: Option<String>,
     session_kill_trigger: Option<String>,
+    workflow_trigger: Option<String>,
     advice: Vec<Advice>,
     effects: Vec<EffectRecord>,
     #[cfg(test)]
@@ -226,6 +229,31 @@ struct Inspection<'a> {
     #[cfg(test)]
     broad_root_queries: usize,
     deadline: Option<std::time::Instant>,
+}
+
+impl Inspection<'_> {
+    fn apply_workflows(
+        &mut self,
+        effects: &mut crate::targets::Effects,
+        program: impl FnOnce() -> Option<String>,
+    ) {
+        if effects.bare_stash_restore {
+            self.effect(EffectRecord::BareStashRestore);
+            self.denial.get_or_insert_with(|| Reason {
+                effect: "restore the top entry of the shared Git stash list".into(),
+                rule: DenialRule::BareStashRestore,
+                trigger: program(),
+            });
+        }
+        if let Some(block) = effects.session_kill_by_block_id.take() {
+            self.effect(EffectRecord::SessionKillByBlockId);
+            self.session_kill_trigger.get_or_insert(block);
+        }
+        if let Some(name) = effects.workflow.take() {
+            self.effect(EffectRecord::Workflow);
+            self.workflow_trigger.get_or_insert(name);
+        }
+    }
 }
 
 fn recovery(context: &Context, cwd: &str, effect: &str) -> Recovery {
@@ -400,12 +428,22 @@ fn prioritize_protection(inspection: &mut Inspection<'_>) {
             trigger: inspection.broad_trigger.clone(),
         });
     } else if inspection.denial.is_none() {
-        // This rule protects no secret, so any protection denial wins.
-        inspection.denial = inspection.session_kill_trigger.take().map(|block| Reason {
-            effect: "end the whole Rex session that holds a block".into(),
-            rule: DenialRule::SessionKillByBlockId,
-            trigger: Some(block),
-        });
+        // Rex and local rules must not obscure a protected read in the same call.
+        inspection.denial = inspection
+            .session_kill_trigger
+            .take()
+            .map(|block| Reason {
+                effect: "end the whole Rex session that holds a block".into(),
+                rule: DenialRule::SessionKillByBlockId,
+                trigger: Some(block),
+            })
+            .or_else(|| {
+                inspection.workflow_trigger.take().map(|name| Reason {
+                    effect: "run a command excluded by a local workflow rule".into(),
+                    rule: DenialRule::Workflow,
+                    trigger: Some(name),
+                })
+            });
     }
 }
 

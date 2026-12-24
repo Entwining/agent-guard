@@ -14,6 +14,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod decision;
+use decision::Decision;
+
 pub const CHECKER_TIMEOUT: Duration = Duration::from_millis(2500);
 /// The whole call, from entry to verdict, well inside every consumer's hook timeout.
 pub const ENTRY_TIMEOUT: Duration = Duration::from_millis(2800);
@@ -57,6 +60,16 @@ pub fn check(
     output: &mut dyn Write,
     error: &mut dyn Write,
 ) -> i32 {
+    check_event(args, input, output, error, None)
+}
+
+fn check_event(
+    args: &[String],
+    input: &mut dyn Read,
+    output: &mut dyn Write,
+    error: &mut dyn Write,
+    mut decision: Option<&mut Decision>,
+) -> i32 {
     let deadline = Instant::now() + CHECKER_TIMEOUT;
     let Some((consumer, cwd)) = options(args) else {
         // A misregistered hook blocks every call with this text as its reason.
@@ -66,6 +79,9 @@ pub fn check(
         );
         return 2;
     };
+    if let Some(record) = decision.as_mut() {
+        record.runtime = Some(consumer);
+    }
     let mut bytes = Vec::new();
     let result = (|| -> io::Result<_> {
         input.read_to_end(&mut bytes)?;
@@ -92,6 +108,7 @@ pub fn check(
                 home: home.to_owned(),
                 user: std::env::var("USER").ok(),
                 config_dirs,
+                workflow_rules: declaration.rules,
                 credential_dirs: declaration.dirs,
                 declaration_paths: declaration.paths,
                 cwd,
@@ -107,6 +124,9 @@ pub fn check(
                 deadline,
             )
         });
+        if let Some(decision) = decision {
+            decision.observe(&result);
+        }
         let wire = adapters::render(consumer, &result);
         output.write_all(wire.stdout.as_bytes())?;
         error.write_all(wire.stderr.as_bytes())?;
@@ -123,20 +143,30 @@ pub fn check(
     }
 }
 
-/// The consumer's credential directory declaration.
 pub struct Declaration {
+    pub rules: Vec<crate::workflow::Rule>,
     /// The declared directories as absolute paths.
     pub dirs: Vec<String>,
-    /// The paths whose change would change the declaration: its directory
-    /// and file, and where links lead them.
+    /// Both files, their directory and where links lead them.
     pub paths: Vec<String>,
 }
 
-/// Reads `credential-directories.json` from agent-guard's directory in the
-/// XDG configuration home the hook's environment names, or in `~/.config`.
-/// A declaration that cannot be read as a JSON array of directories starting
-/// with `~/` or `/` faults, so a damaged file never silently drops the
-/// protection it declares.
+fn optional(file: &str) -> io::Result<Option<Vec<u8>>> {
+    match std::fs::read(file) {
+        Ok(bytes) => Ok(Some(bytes)),
+        // A link whose target is missing still declares something unreadable.
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) && matches!(DiskProbe.read_link(Path::new(file)), Ok(None)) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub fn declaration(
     config_dirs: &[crate::record::ConfigDir],
     home: &str,
@@ -150,31 +180,30 @@ pub fn declaration(
         .map_or_else(|| format!("{home}/.config"), |dir| dir.path.clone());
     let dir = format!("{}/agent-guard", config_home.trim_end_matches('/'));
     let file = format!("{dir}/credential-directories.json");
+    let workflows = format!("{dir}/rules.json");
     // Agents may not create the declaration either, and a dotfiles manager
     // can link its directory or file elsewhere, where a change reaches it too.
-    let mut paths = vec![dir.clone(), file.clone()];
-    for path in [&dir, &file] {
+    let mut paths = vec![dir.clone(), file.clone(), workflows.clone()];
+    for path in [&dir, &file, &workflows] {
         if let Some(path) = canonical(Path::new(path))
             && !paths.contains(&path)
         {
             paths.push(path);
         }
     }
-    let bytes = match std::fs::read(&file) {
-        Ok(bytes) => bytes,
-        // A link whose target is missing still declares something unreadable.
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            ) && matches!(DiskProbe.read_link(Path::new(&file)), Ok(None)) =>
-        {
-            return Ok(Declaration {
-                dirs: Vec::new(),
-                paths,
-            });
-        }
-        Err(_) => return Err(fault),
+    let rules_fault = crate::CheckError {
+        kind: crate::CheckErrorKind::RulesFault,
+    };
+    let rules = match optional(&workflows).map_err(|_| rules_fault)? {
+        None => Vec::new(),
+        Some(bytes) => crate::workflow::parse(&bytes).ok_or(rules_fault)?,
+    };
+    let Some(bytes) = optional(&file).map_err(|_| fault)? else {
+        return Ok(Declaration {
+            dirs: Vec::new(),
+            paths,
+            rules,
+        });
     };
     let declared: Vec<String> = serde_json::from_slice(&bytes).map_err(|_| fault)?;
     let dirs = declared
@@ -191,7 +220,7 @@ pub fn declaration(
                 .ok_or(fault)
         })
         .collect::<Result<_, _>>()?;
-    Ok(Declaration { dirs, paths })
+    Ok(Declaration { dirs, paths, rules })
 }
 
 /// Where links lead `path`, or, while it does not exist, the name it would
@@ -220,7 +249,11 @@ fn fault(error: &mut dyn Write, marker: &str, cause: &str) -> i32 {
 /// Checks the event into buffers, so a check that panics or misses the entry
 /// deadline publishes nothing it produced. The directory the consumer started
 /// the hook in stands in for an event that names none.
-fn evaluate(args: &[String], input: &mut dyn Read) -> (i32, Vec<u8>, Vec<u8>) {
+fn evaluate(
+    args: &[String],
+    input: &mut dyn Read,
+    decision: Option<&mut Decision>,
+) -> (i32, Vec<u8>, Vec<u8>) {
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let cwd = std::env::current_dir()
         .ok()
@@ -229,7 +262,7 @@ fn evaluate(args: &[String], input: &mut dyn Read) -> (i32, Vec<u8>, Vec<u8>) {
         let mut args = args.to_vec();
         args.extend(["--cwd".to_owned(), cwd]);
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            check(&args, input, &mut stdout, &mut stderr)
+            check_event(&args, input, &mut stdout, &mut stderr, decision)
         }))
         .unwrap_or(1)
     });
@@ -284,18 +317,37 @@ pub fn run(args: &[String], input: &mut dyn Read) -> i32 {
     }
     // A caught panic becomes a fault; its default report would lead stderr.
     std::panic::set_hook(Box::new(|_| {}));
-    let (status, stdout, stderr) = evaluate(args, input);
+    let mut decision = args
+        .first()
+        .is_some_and(|arg| arg == "--record")
+        .then(Decision::default);
+    let args = if decision.is_some() { &args[1..] } else { args };
+    let (status, stdout, stderr) = evaluate(args, input, decision.as_mut());
     if CLAIMED.swap(true, Ordering::AcqRel) {
         // The deadline has written its fault and is ending the process.
         loop {
             std::thread::park();
         }
     }
+    if let Some(decision) = decision {
+        decision.publish(status, started);
+    }
     publish(status, &stdout, &stderr)
 }
 
 pub fn main(args: &[String]) -> i32 {
     match args.first().map(String::as_str) {
+        Some("--check-rules") if args.len() == 1 => {
+            let mut bytes = Vec::new();
+            if io::stdin().read_to_end(&mut bytes).is_ok()
+                && crate::workflow::parse(&bytes).is_some()
+            {
+                0
+            } else {
+                let _ = writeln!(io::stderr(), "Invalid workflow rules. See docs/setup.md.");
+                2
+            }
+        }
         Some("--version") if args.len() == 1 => {
             if writeln!(
                 io::stdout(),

@@ -2,6 +2,27 @@ use crate::{CoverageGap, shell::CommandRecord};
 
 pub use crate::record::Target;
 use crate::record::{Direction, Effect, HostFacts, Role, Via, Walk, Word};
+use crate::workflow::Rule;
+
+#[derive(Clone, Copy)]
+struct Inputs<'a> {
+    host: HostFacts<'a>,
+    rules: &'a [Rule],
+}
+
+impl Effects {
+    fn check_workflow<'a>(
+        &mut self,
+        rules: &[Rule],
+        program: &str,
+        args: &(impl Iterator<Item = &'a Word> + Clone),
+    ) {
+        if self.workflow.is_none() && crate::workflow::matches(rules, program, args) {
+            self.workflow = Some(program.to_owned());
+        }
+    }
+}
+
 mod clients;
 mod resource_changes;
 mod secrets;
@@ -34,6 +55,7 @@ pub struct Effects {
     pub bare_stash_restore: bool,
     /// The block ID that makes the program end the Rex session holding it.
     pub session_kill_by_block_id: Option<String>,
+    pub(crate) workflow: Option<String>,
     /// The program writes a credential variable's value to its output.
     pub variable: bool,
     /// The program writes that value only to its standard output.
@@ -273,6 +295,7 @@ use archive::infer_tar;
 use git::infer_git;
 pub use inference::infer;
 use inference::infer_at;
+pub(crate) use inference::infer_with_rules;
 use interpreters::{interpreter_code, perl_exec_argv, reads_program_from_stdin};
 use listing::{infer_listing, printed_walks};
 use search::infer_search;

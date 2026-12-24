@@ -27,11 +27,17 @@ pub(super) fn infer_forwarded(
     argv: &[Word],
     command: &CommandRecord,
     cwd: &str,
-    host: HostFacts<'_>,
+    inputs: Inputs<'_>,
     effects: &mut Effects,
     depth: usize,
 ) {
-    let result = infer_at(&child(command, argv, cwd), cwd, host, depth + 1);
+    let result = infer_at(
+        &child(command, argv, cwd),
+        cwd,
+        inputs.host,
+        depth + 1,
+        inputs.rules,
+    );
     #[cfg(test)]
     {
         effects.owner_visits += result.owner_visits;
@@ -59,6 +65,7 @@ fn merge_effects(effects: &mut Effects, result: Effects) {
     if effects.session_kill_by_block_id.is_none() {
         effects.session_kill_by_block_id = result.session_kill_by_block_id;
     }
+    effects.workflow = effects.workflow.take().or(result.workflow);
     effects.variable |= result.variable;
     effects.token |= result.token;
     effects.keychain |= result.keychain;

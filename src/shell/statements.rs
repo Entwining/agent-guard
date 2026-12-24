@@ -380,7 +380,7 @@ impl ArgumentAlternative {
         // binding. Later choices must agree with every preceding value.
         for word in words
             .iter()
-            .filter(|word| !matches!(word.role, Role::Assign | Role::Precommand))
+            .filter(|word| !matches!(word.role, Role::Assign | Role::Precommand | Role::Wrapper))
         {
             for (name, value) in &word.binding_candidates {
                 if !self
