@@ -1,5 +1,4 @@
-//! The consumer's credential directory declaration only adds protection, so
-//! an agent that changed it could silently drop that protection.
+//! Only the user can remove protections added by a declaration.
 
 use super::Inspection;
 use crate::{
@@ -21,7 +20,7 @@ enum Declaration {
 }
 
 impl Declaration {
-    /// Removing or moving a declaration that lists no directory drops no
+    /// Removing or moving an empty declaration drops no
     /// protection, so only writing it or creating an entry at its path, which
     /// can create or damage it, still counts.
     fn of(target: &Target, declares: bool) -> Self {
@@ -38,8 +37,7 @@ impl Declaration {
 }
 
 impl Inspection<'_> {
-    /// Refuses a change to the consumer's credential directory declaration,
-    /// which would drop the protection it adds, at a target's lexical path,
+    /// Refuses a change to a declaration at a target's lexical path,
     /// the path its links resolve to, or the paths its pattern expands to.
     /// A removal that name bounds narrow takes a declaration path only when
     /// a bound names it.
@@ -85,7 +83,7 @@ impl Inspection<'_> {
         // A moved, copied or linked entry also lands below a destination
         // directory under its own name. Landing at a declaration path creates
         // it; landing above one replaces what holds it, which drops protection
-        // only while the declaration lists a directory.
+        // only while there is a directory or rule to protect.
         let landed = named
             .relocation_destination
             .as_ref()
@@ -96,7 +94,8 @@ impl Inspection<'_> {
                 let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
                 format!("{}/{name}", destination.path.trim_end_matches('/'))
             });
-        let declares = !self.context.credential_dirs.is_empty();
+        let declares =
+            !self.context.credential_dirs.is_empty() || !self.context.workflow_rules.is_empty();
         let declaration = Declaration::of(named, declares);
         let changes = self.declaration_paths.iter().any(|declared| {
             landed.as_deref().is_some_and(|landed| {
@@ -111,7 +110,7 @@ impl Inspection<'_> {
         if changes {
             self.effect(EffectRecord::DeclarationChange);
             self.denial.get_or_insert_with(|| Reason {
-                effect: "change the credential directory declaration".into(),
+                effect: "change an Agent Guard declaration".into(),
                 rule: DenialRule::Declaration,
                 trigger: Some(written.to_owned()),
             });

@@ -7,12 +7,12 @@ mod pathspec;
 pub(super) fn infer_git(
     args: &[Word],
     cwd: &str,
-    host: HostFacts<'_>,
+    inputs: Inputs<'_>,
     command: &CommandRecord,
     effects: &mut Effects,
 ) {
     let first = effects.targets.len();
-    let (index, base) = global_options(args, cwd, host, effects);
+    let (index, base) = global_options(args, cwd, inputs.host, effects);
     // A configuration value set in the call can change what a subcommand
     // prints, as `log.follow` does.
     let shown = command.shown
@@ -35,7 +35,7 @@ pub(super) fn infer_git(
         index,
         &base,
         cwd,
-        host,
+        inputs,
         (shown, command.exact_argv()),
         effects,
     );
@@ -52,11 +52,12 @@ fn infer_subcommand(
     mut index: usize,
     base: &str,
     cwd: &str,
-    host: HostFacts<'_>,
+    Inputs { host, rules }: Inputs<'_>,
     (shown, exact): (bool, bool),
     effects: &mut Effects,
 ) {
     let Some(sub) = args.get(index) else {
+        effects.check_workflow(rules, "git", &std::iter::empty());
         return;
     };
     if sub.exact().is_none() {
@@ -102,6 +103,8 @@ fn infer_subcommand(
         }
     };
     let binding = bind_subcommand(sub, &args[index..], effects);
+    let operands = std::iter::once(sub).chain(binding.operands.iter().map(|&i| &args[index + i]));
+    effects.check_workflow(rules, "git", &operands);
     // A history whose pathspecs only select the commits it lists prints
     // what it examined.
     let history = sub == "log" && shown && prints_history(&args[index..], &binding);

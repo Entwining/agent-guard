@@ -1,5 +1,9 @@
 # Unreleased
 
+You can now refuse commands across runtimes with an optional `agent-guard/rules.json` in your configuration directory. Validate a candidate with `agent-guard --check-rules < candidate.json` before installing it. An unreadable or invalid file blocks calls until you repair or remove it. Agents cannot change the file through the operations the guard checks.
+
+Shell hooks can opt into `--record` with an append descriptor on fd 3 to count decisions and coverage gaps without logging commands, paths or values. Existing registrations keep recording off.
+
 Every policy and coverage refusal now asks the agent to tell you what it skipped and why if the refusal leaves work undone. Reason markers are unchanged. Tools that match refusals by their wording need the new text.
 
 Five refusals also name a command the agent can run instead.

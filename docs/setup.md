@@ -136,6 +136,34 @@ The file is a JSON array of directories below HOME or outside it, each written f
 
 An agent may read the declaration but not create or change it: creating, writing or editing the file, including an in-place edit, is refused with `declaration_change` even before the file exists, because a malformed file blocks every call; moving or removing the file or a directory above it is refused while it lists a directory, because that would silently drop the protection. A `find -delete` inside agent-guard's configuration directory is then refused, and one whose starting point holds that directory is refused unless its name filters, or path filters written from that starting point, exclude the declaration; a path filter that ends in a file pattern the declaration's name also matches, such as `*.json`, does not exclude it. Where symbolic links lead the directory or the file, as when dotfiles manage them, the same holds at the location they lead to. Maintain the file yourself, for example from your dotfiles. This write protection covers the commands and tools the guard models, as its read protection does. Keep agent-guard's configuration directory and the file, every link that leads to them and the locations those links lead to out of the paths the runtime's sandbox lets agents write, so that code an interpreter runs cannot change or replace the file, and a replaced link cannot lead the next check to another file.
 
+## Workflow rules
+
+To refuse a command across runtimes, put a JSON array in `rules.json` beside the [credential directory declaration](#declare-credential-directories). These rules refuse `git push` when any operand starts with `production` (including a remote or branch name) and refuse a bare `deploy`:
+
+```json
+[
+  {"command":["git","push"],"when":{"prefix":"production"}},
+  {"command":["deploy"],"when":"no_operand"}
+]
+```
+
+Each `command` starts with a program name without a path, followed by zero or more literal words. The guard compares those words in order. Omit `when` or set it to `"always"` to refuse every match. Use `"no_operand"` to require no remaining words or `{"prefix":"…"}` to match any remaining word with that known start. For Git subcommands and Rex session operations the guard uses operands after binding recognized options and their values. For other programs and launchers it uses the arguments as written, including options. A rule can match a supported wrapper or the program it runs. It cannot infer what an alias, an unknown argument or a script will do.
+
+Use at most 128 rules. Words and prefixes must be nonempty and contain no control characters. Run `agent-guard --check-rules < candidate.json` before replacing the file yourself. Exit 0 means the syntax is valid. A malformed or unreadable file blocks calls with `rules_fault` until you restore or remove it. The same write restrictions apply as for the credential directory declaration. Rules can only add refusals. The built-in Git stash and Rex rules work even without a file.
+
+## Decision records
+
+To measure coverage with a shell hook, create a private local log and give the hook an append descriptor. For example, in a Claude Code hook script:
+
+```sh
+umask 077
+exec agent-guard --record --runtime claude 3>>"$HOME/guard-decisions.jsonl"
+```
+
+Keep `--record` first. The guard appends one JSON line per completed check to regular file descriptor 3. Each line contains `runtime`, `decision` (`allow`, `advice`, `deny`, `refuse` or `error`), `reason` (an ID or null), `gaps` (distinct coverage gap categories) and `elapsed_us` (microseconds). An `allow` with gaps means the guard could only check part of the call. The record omits commands, paths, argument values, tool names and session identifiers. The runtime still receives its usual output.
+
+Recording is off by default and best effort. A missing descriptor, a write error, a crash or an entry deadline can leave a gap in the log. Rotate the file yourself. Keep it outside agent-writable paths.
+
 ## Verify
 
 Check the installed version and an allowed synthetic event:
@@ -197,7 +225,7 @@ A listing whose output names only what it examined is checked as that examinatio
 
 Private `.ssh` material is protected at any location, including aliases of the home SSH directory. Reading or searching the whole directory is refused because that scope includes private material; listing it and reading file metadata are permitted. Exact public files (`config`, `config.*`, `*.pub`, `allowed_signers`, `known_hosts*`) remain permitted. For the home SSH directory and its aliases, a directory with one of those names is still a private search scope.
 
-Moving or hard-linking a protected file to an unprotected name is refused: the relocation check applies to `mv` and hard `ln` when the source is protected and the destination name is unprotected. Removal, renames between protected names, symbolic-link creation and copy-destination writes retain their original roles. The [credential directory declaration](#declare-credential-directories) is the exception: creating or writing it and moving another file onto it are refused, and while it lists a directory so are moving or removing it or its directory. Moving a credential store directory is permitted only onto the location of another store whose credential files include its own, such as `mv ~/.config/glab-cli ~/Library/Application\ Support/glab-cli`; `mv` into an existing directory is checked at the name the store lands on, and `mv ~/.codex ~/backup/codex` is refused. Copy sources are still reads, so copying protected contents is denied. SSH write protection covers copy destinations and redirections into a private `.ssh` scope; moving or hard-linking a file onto such a name keeps the rename role and is permitted. Metadata maintenance (`chmod`, `chown`, `touch`, `stat`) and size or digest reads (`wc`, `file`, `shasum`, `md5`, `cksum`) remain permitted on credential paths because their output does not disclose file contents; App Data protection and existing SSH write protection apply independently. This distinction does not widen the guard's existing content-editing or client-use roles.
+Moving or hard-linking a protected file to an unprotected name is refused: the relocation check applies to `mv` and hard `ln` when the source is protected and the destination name is unprotected. Removal, renames between protected names, symbolic-link creation and copy-destination writes retain their original roles. The guard refuses creating, writing or replacing the [credential directory declaration](#declare-credential-directories) or [workflow rules](#workflow-rules). While either file adds protection, it also refuses moving or removing either file or their directory. Moving a credential store directory is permitted only onto the location of another store whose credential files include its own, such as `mv ~/.config/glab-cli ~/Library/Application\ Support/glab-cli`; `mv` into an existing directory is checked at the name the store lands on, and `mv ~/.codex ~/backup/codex` is refused. Copy sources are still reads, so copying protected contents is denied. SSH write protection covers copy destinations and redirections into a private `.ssh` scope; moving or hard-linking a file onto such a name keeps the rename role and is permitted. Metadata maintenance (`chmod`, `chown`, `touch`, `stat`) and size or digest reads (`wc`, `file`, `shasum`, `md5`, `cksum`) remain permitted on credential paths because their output does not disclose file contents; App Data protection and existing SSH write protection apply independently. This distinction does not widen the guard's existing content-editing or client-use roles.
 
 Policy and coverage refusals name what to do instead and ask the agent to tell you what it skipped and why if any work remains undone. A policy denial ends with the path, command or argument that triggered it, as in ``Triggered by `~/.aws/credentials`.`` Deadline and resource-limit errors ask for smaller calls with explicit public targets. A malformed event or another checker fault names steps the agent can take itself: run `agent-guard --version` and one call that reads a single public file, and report the message to the user, with the version if `agent-guard --version` ran, only if that call is blocked too. After a malformed event, the agent also reports when the same call is blocked again, because the guard then needs an update for the runtime's hook event. After another fault, the agent splits the call into calls naming explicit public targets, reports a call naming a single target that is still blocked, with that target, and continues with work that does not need it. None of these steps authorizes the blocked operation.
 
@@ -215,7 +243,7 @@ Hook failures blocked by Claude Code's or Codex's `onFailure` setting use that r
 
 The marker is `[<class>:agent-guard/<id>]`, followed by one space and the reason. For Claude Code, a reason the checker gives after reading the event keeps its `DENIED:` prefix after the marker; every other reason, such as a usage or entry failure, follows the marker directly. The class is the disposition:
 
-- `policy`: the call reaches protected material, or is a Git stash restore or Rex session kill that the guard refuses; the reason names a safe alternative.
+- `policy`: the call reaches protected material, or violates a built-in or local workflow rule. The reason names a safe alternative.
 - `coverage`: the event exceeds the guard's size or nesting limit, or lacks an absolute working directory or valid UTF-8; splitting or correcting the call makes it checkable.
 - `error`: the check itself failed or ran out of time; the call is blocked without a verdict.
 
@@ -224,8 +252,9 @@ The ID names the checked condition. A condition that can block in more than one 
 | ID | Class | Condition |
 | --- | --- | --- |
 | `resource_change` | policy | Moving or hard-linking protected content to an unprotected name |
-| `declaration_change` | policy | Creating, writing, moving or removing the [credential directory declaration](#declare-credential-directories) |
+| `declaration_change` | policy | Creating, writing, moving or removing the [credential directory declaration](#declare-credential-directories) or [workflow rules](#workflow-rules) |
 | `bare_stash_restore` | policy | Running `git stash pop` or `git stash apply` without naming an entry |
+| `workflow` | policy | A user-declared workflow rule matched the command |
 | `session_kill_by_block_id` | policy | Giving `rex kill` or `rex session kill` a block ID, which ends the whole session that holds the block |
 | `app_data` | policy | Reading a protected macOS app-data directory |
 | `broad_scan` | policy | A scan rooted at the home directory or `~/Library` |
@@ -250,6 +279,7 @@ The ID names the checked condition. A condition that can block in more than one 
 | `malformed_input` | error | An event that is not a complete JSON event with the documented tool fields |
 | `probe_fault` | error | A filesystem metadata check failed |
 | `guard_fault` | error | An internal checker fault |
+| `rules_fault` | error | The workflow rules file is unreadable or invalid |
 | `declaration_fault` | error | The [credential directory declaration](#declare-credential-directories) exists but is not a readable JSON array of directories |
 | `deadline` | error | The check did not finish before its deadline |
 | `usage` | error | The hook command line is not a supported invocation |

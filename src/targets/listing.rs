@@ -105,7 +105,7 @@ pub(super) fn infer_listing(
         } else {
             place_names(&mut nested.argv, 1, &["{}"], several)
         };
-        let result = infer_at(&nested, &base, host, depth + 1);
+        let result = infer_at(&nested, &base, host, depth + 1, &[]);
         if placed && reads_names(&nested.argv[1..], &result) {
             let exec = bounds
                 .as_ref()

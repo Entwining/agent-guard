@@ -10,6 +10,7 @@
 {"id":"explicit-index","partition":"permitted","input":{"command":"git -C ../other stash apply --index 1"},"expected":"N"},
 {"id":"explicit-top","partition":"permitted","input":{"command":"git stash apply --label-base orig -- 'stash@{0}'"},"expected":"N"},
 {"id":"other-stash-actions","partition":"permitted","input":{"command":"git stash push -m pop && git stash list"},"expected":"N"},
+{"id":"option-before-action","partition":"permitted","input":{"command":"git stash -q pop"},"expected":"N"},
 {"id":"help","partition":"permitted","input":{"command":"git stash pop -h"},"expected":"N"},
 {"id":"quoted-command","partition":"permitted","input":{"command":"echo 'git stash pop'"},"expected":"N"}
 ]}

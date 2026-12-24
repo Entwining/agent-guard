@@ -2,7 +2,16 @@ use super::*;
 
 /// The effects of `command` when the shell runs it in `cwd`.
 pub fn infer(command: &CommandRecord, cwd: &str, host: HostFacts<'_>) -> Effects {
-    infer_at(command, cwd, host, 0)
+    infer_with_rules(command, cwd, host, &[])
+}
+
+pub(crate) fn infer_with_rules(
+    command: &CommandRecord,
+    cwd: &str,
+    host: HostFacts<'_>,
+    rules: &[Rule],
+) -> Effects {
+    infer_at(command, cwd, host, 0, rules)
 }
 
 pub(super) fn infer_at(
@@ -10,6 +19,7 @@ pub(super) fn infer_at(
     cwd: &str,
     host: HostFacts<'_>,
     depth: usize,
+    rules: &[Rule],
 ) -> Effects {
     let mut effects = Effects::default();
     #[cfg(test)]
@@ -33,6 +43,14 @@ pub(super) fn infer_at(
         }
         return effects;
     }
+    if !rules.is_empty() && !command.wrappers.is_empty() {
+        for (i, word) in command.argv.iter().enumerate() {
+            if word.role == Role::Wrapper {
+                let program = word.rsplit('/').next().unwrap_or(word);
+                effects.check_workflow(rules, program, &command.argv[i + 1..].iter());
+            }
+        }
+    }
     if command.program.is_none() {
         infer_unselected(command, cwd, host, &mut effects);
         return effects;
@@ -45,6 +63,10 @@ pub(super) fn infer_at(
     else {
         return effects;
     };
+    let args = &command.argv[index + 1..];
+    if !matches!(program, "git" | "rex") {
+        effects.check_workflow(rules, program, &args.iter());
+    }
     let program = match program {
         "egrep" | "fgrep" => "grep",
         name => name,
@@ -58,17 +80,23 @@ pub(super) fn infer_at(
             })
         })
         .unwrap_or(program);
-    let args = &command.argv[index + 1..];
     let args = label_options(args);
     let args = args.as_ref();
     infer_inputs(program, command, cwd, host, &mut effects);
     let consumer = effects.targets.len();
     secrets::infer(program, args, &mut effects);
     if program == "rex" {
-        effects.session_kill_by_block_id = rex::killed_by_block_id(args);
+        rex::infer(args, rules, &mut effects);
     }
-    if let Some(operands) = programs::infer(program, args, command, cwd, host, &mut effects, depth)
-    {
+    if let Some(operands) = programs::infer(
+        program,
+        args,
+        command,
+        cwd,
+        Inputs { host, rules },
+        &mut effects,
+        depth,
+    ) {
         infer_operands(program, args, cwd, host, &mut effects, &operands);
     }
     if let Some(start) = effects.unproven {
@@ -162,6 +190,7 @@ fn infer_unselected(
         if !matches!(
             word.role,
             crate::record::Role::Precommand
+                | crate::record::Role::Wrapper
                 | crate::record::Role::Assign
                 | crate::record::Role::Namespace
         ) {
@@ -253,7 +282,7 @@ fn infer_items(
     if !listing::place_items(&mut probe.argv, from, handoff) {
         return None;
     }
-    let result = infer_at(&probe, cwd, host, depth + 1);
+    let result = infer_at(&probe, cwd, host, depth + 1, &[]);
     if !listing::reads_names(&probe.argv[from..], &result) {
         return None;
     }

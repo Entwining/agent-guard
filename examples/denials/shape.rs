@@ -194,6 +194,7 @@ fn verdict(
         cwd: cwd.to_owned(),
         zsh_executor: consumer != Consumer::Pi,
         config_dirs: Vec::new(),
+        workflow_rules: Vec::new(),
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: Cell::new(0),

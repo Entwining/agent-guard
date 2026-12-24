@@ -221,6 +221,7 @@ pub enum Role {
     Arg,
     Assign,
     Precommand,
+    Wrapper,
     Namespace,
     Program,
     ObservedShellCode,

@@ -9,10 +9,11 @@ pub(super) fn infer(
     args: &[Word],
     command: &CommandRecord,
     cwd: &str,
-    host: HostFacts<'_>,
+    inputs: Inputs<'_>,
     effects: &mut Effects,
     depth: usize,
 ) -> Option<Operands> {
+    let host = inputs.host;
     let index = command.program.unwrap_or(0);
     let unknown_conventions = |walk: Walk, claimed: Vec<usize>| {
         Some(Operands {
@@ -73,7 +74,7 @@ pub(super) fn infer(
         "tar" => return unknown_conventions(Walk::Visible, infer_tar(args, cwd, host, effects)),
         "jq" | "yq" => return unknown_conventions(Walk::None, readers::filter(program, args)),
         "rm" | "mv" | "ln" => resource_changes::infer(program, args, cwd, host, effects),
-        "git" => infer_git(args, cwd, host, command, effects),
+        "git" => infer_git(args, cwd, inputs, command, effects),
         "ctags" => {
             effects.gaps.push(CoverageGap::UnknownProgram {
                 program: program.to_owned(),
@@ -82,7 +83,7 @@ pub(super) fn infer(
         }
         "python" | "python3" | "node" | "tsx" | "bun" | "ruby" | "perl" | "php" | "osascript"
         | "lua" | "deno" => {
-            executables::interpreter(program, args, cwd, host, effects, command, depth)
+            executables::interpreter(program, args, cwd, inputs, effects, command, depth)
         }
         "bash" | "zsh" | "sh" | "dash" | "ksh" | "csh" | "tcsh" => {
             executables::shell(program, args, command, cwd, host, effects)

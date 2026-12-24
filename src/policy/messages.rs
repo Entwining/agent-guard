@@ -16,7 +16,7 @@ pub(super) const SECRET_PRINT: &str = "This prints a stored secret or access tok
 const TRACE: &str = "This curl call combines verbose or trace output, which can print request headers, with an input the guard treats as a credential. Drop -v and --trace; use a normal curl request for the needed result.";
 const UPLOAD: &str = "This sends the contents of a credential file. Send only the required non-sensitive fields explicitly, and let the client obtain authentication from its normal credential source.";
 const SSH: &str = "This reads private material in the named .ssh directory or its filesystem alias. Search public material in the project or request the exact public key or client-config path; ask the user to inspect private material locally if a specific non-sensitive fact is needed.";
-const DECLARATION: &str = "This writes, moves or removes Agent Guard's declaration of credential directories, which only the user maintains. Leave `agent-guard/credential-directories.json` and its directory unchanged; if a directory belongs in the declaration or should leave it, ask the user to change the declaration.";
+const DECLARATION: &str = "Leave `agent-guard/credential-directories.json`, `agent-guard/rules.json` and their directory unchanged. If a credential directory or workflow rule needs updating, ask the user to change the declaration.";
 const SSH_WRITE: &str = "This writes into the named .ssh directory or its filesystem alias, where private keys live. Write the key or certificate under a project or temporary directory instead, such as one `mktemp -d` creates, and ask the user to install it if it belongs in .ssh.";
 const GREP_SSH: &str = "Grep would search private material in the named .ssh directory or its filesystem alias. Narrow the search to a project directory or an exact public key, client config, allowed_signers, or known_hosts file.";
 const SESSION_KILL_BY_BLOCK_ID: &str = "A block ID names one pane, but `rex kill` ends the whole session that holds it, with every tab and pane in it, and that cannot be undone. To close only that pane, use `rex block close <block-id>`; to close one tab, use `rex window close <window-id>`. To end the whole session, run `rex kill` with the session's own ID, as in `rex kill session:<id>`. `rex whoami --json` prints the IDs of the pane, tab and session you run in.";
@@ -30,6 +30,9 @@ impl DenialRule {
             Self::Declaration => DECLARATION,
             Self::BareStashRestore => {
                 "All worktrees and sessions in this repository share one stash list. After a failed or empty save, a bare `git stash pop` or `git stash apply` can restore another session's entry. Use `git worktree add --detach <dir> HEAD` to test HEAD, or name your entry from `git stash list`."
+            }
+            Self::Workflow => {
+                "A local workflow rule excludes this command. Leave it unexecuted and ask the user to run it in their terminal and share only the non-sensitive result."
             }
             Self::SessionKillByBlockId => SESSION_KILL_BY_BLOCK_ID,
             Self::AppData => APPDATA,

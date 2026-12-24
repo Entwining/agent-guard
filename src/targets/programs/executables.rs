@@ -5,11 +5,12 @@ pub(super) fn interpreter(
     program: &str,
     args: &[Word],
     cwd: &str,
-    host: HostFacts<'_>,
+    inputs: Inputs<'_>,
     effects: &mut Effects,
     command: &CommandRecord,
     depth: usize,
 ) {
+    let host = inputs.host;
     if program == "perl"
         && let Some(forwarded) = perl_exec_argv(args)
     {
@@ -19,7 +20,7 @@ pub(super) fn interpreter(
         if forwarded[0].contains('/') {
             effects.targets.push(read(&forwarded[0], cwd, host, false));
         }
-        infer_forwarded(forwarded, command, cwd, host, effects, depth);
+        infer_forwarded(forwarded, command, cwd, inputs, effects, depth);
     } else {
         effects.gaps.push(CoverageGap::InterpreterChosenRead);
         let (code, mut claimed, line_loop, in_place) = interpreter_code(program, args);

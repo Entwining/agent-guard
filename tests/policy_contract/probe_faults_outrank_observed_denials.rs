@@ -37,6 +37,7 @@ fn evaluate_with(
         user: None,
         zsh_executor: true,
         config_dirs: Vec::new(),
+        workflow_rules: Vec::new(),
         credential_dirs: Vec::new(),
         declaration_paths: Vec::new(),
         shell_observation_entries: std::cell::Cell::new(0),
