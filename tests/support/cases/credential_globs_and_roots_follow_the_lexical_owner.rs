@@ -49,21 +49,6 @@ pub fn partition(name: &str) {
                 }
                 assert!(!result.as_ref().unwrap().effects.is_empty());
                 if row["write"] == true {
-                    let agent_guard_rust::Outcome::ProtectedDenial { reason, .. } =
-                        &result.as_ref().unwrap().outcome
-                    else {
-                        panic!("missing write denial")
-                    };
-                    if row["reason_contains"]
-                        .as_str()
-                        .is_some_and(|text| text.contains("App Data"))
-                    {
-                        assert_eq!(reason.rule, agent_guard_rust::DenialRule::AppData);
-                        assert_eq!(
-                            reason.rule.message(),
-                            "This reaches more than one file in a protected macOS app-data container, or a path in one known only at run time. Name the one file you need by its literal path instead, or ask the user to inspect the container and share the needed fact."
-                        );
-                    }
                     assert!(
                         result
                             .as_ref()

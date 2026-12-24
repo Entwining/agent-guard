@@ -62,5 +62,8 @@
 {"id":"install-gnu-flag-source","partition":"arity","input":{"command":"install -T .env dest"},"expected":"D","wire_reason":"environment-file"},
 {"id":"du-unlisted-option","partition":"unlisted","input":{"command":"du --made-up .env"},"expected":"D","wire_reason":"environment-file"},
 {"id":"env-unlisted-option","partition":"unlisted","input":{"command":"env -L cat .env"},"expected":"D","wire_reason":"environment-file"},
-{"id":"du-listed-option","partition":"unlisted","input":{"command":"du -sh .env"},"expected":"N"}
+{"id":"du-listed-option","partition":"unlisted","input":{"command":"du -sh .env"},"expected":"N"},
+{"id":"x509-certificate-fields","partition":"certificate","input":{"command":"openssl x509 -in cert.pem -noout -subject -dates"},"expected":"UC"},
+{"id":"x509-signing-key","partition":"certificate","input":{"command":"openssl x509 -req -in request.csr -signkey server.key -out cert.crt"},"expected":"D","wire_text":"[policy:agent-guard/credential_file]"},
+{"id":"pkey-input","partition":"certificate","input":{"command":"openssl pkey -in key.pem -noout -text"},"expected":"D","wire_text":"[policy:agent-guard/credential_file]"}
 ]}

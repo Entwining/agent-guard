@@ -135,6 +135,7 @@ pub(super) fn options(
         "diff" => &grammars::DIFF,
         "base64" => &grammars::BASE64,
         "hexdump" => &grammars::HEXDUMP,
+        "openssl" if args.first().and_then(Word::exact) == Some("x509") => &grammars::OPENSSL_X509,
         "openssl" => &grammars::OPENSSL,
         "sqlite3" => &grammars::SQLITE3,
         _ => {

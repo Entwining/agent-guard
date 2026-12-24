@@ -24,7 +24,7 @@
  ,{"id":"grep-public-json-extension","partition":"glob-identifier","tool":"Grep","input":{"path":"$P","glob":"**/*.json"},"expected":"N"}
  ,{"id":"shell-source-extension","partition":"glob-identifier","tool":"Bash","input":{"command":"cat **/*.ts"},"expected":"N"}
  ,{"id":"shell-aws-glob","partition":"glob-identifier","tool":"Bash","input":{"command":"cat **/.aws/credentials"},"expected":"D","reason":"credential or environment file","alternative":"ask the user to inspect the file"}
- ,{"id":"grep-ssh-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.ssh/id_*"},"expected":"D","reason":"credential or environment file","alternative":"read a non-sensitive config file"}
+ ,{"id":"grep-ssh-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.ssh/id_*"},"expected":"D","reason":"credential or environment file","alternative":"get the one fact needed from the program that owns it"}
  ,{"id":"grep-kube-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.kube/config"},"expected":"D","reason":"credential or environment file","alternative":"pass it through that program's own option"}
  ,{"id":"grep-public-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/src/*.txt"},"expected":"N"}
  ,{"id":"grep-exclusion-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"!**/.aws/credentials"},"expected":"N"}

@@ -11,6 +11,11 @@ fn output_option_values_are_written_not_read() {
 }
 
 #[test]
+fn openssl_x509_uses_its_input_while_key_commands_read_theirs() {
+    crate::program_contract::partition("certificate", ROWS);
+}
+
+#[test]
 fn directory_option_values_are_entered() {
     crate::program_contract::partition("directory", ROWS);
 }
