@@ -1,4 +1,5 @@
 {
+  "refusal": "If this refusal leaves any work undone, tell the user what you skipped and why.",
   "rendered": [
     {"class": "policy", "kind": "ResourceChange", "id": "resource_change", "entry": true},
     {"class": "policy", "kind": "Declaration", "id": "declaration_change", "entry": true},

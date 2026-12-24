@@ -1,5 +1,5 @@
 {"rows":[
-{"id":"environment-file","partition":"path","input":{"command":"cat $P/.env"},"expected":"D","wire_text":"Triggered by `$P/.env`."},
+{"id":"environment-file","partition":"path","input":{"command":"cat $P/.env"},"expected":"D","wire_text":"what you skipped and why. Triggered by `$P/.env`."},
 {"id":"private-key","partition":"path","input":{"command":"cat ~/.ssh/id_rsa"},"expected":"D","wire_text":"Triggered by `$H/.ssh/id_rsa`."},
 {"id":"environment-file-link","partition":"path","synthetic_setup":{"files":{"$P/.env":"A=1\n"},"links":[["$P/settings-link","$P/.env"]]},"input":{"command":"cat $P/settings-link"},"expected":"D","wire_text":"Triggered by `$P/settings-link`."},
 {"id":"container-listing","partition":"path","input":{"command":"ls $C"},"expected":"D","wire_text":"Triggered by `$C`."},

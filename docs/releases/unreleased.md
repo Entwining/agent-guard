@@ -1,6 +1,8 @@
 # Unreleased
 
-Five refusals now name a command the agent can run instead. Their reason markers are unchanged, so only tools that match a refusal by its wording need the new text.
+Every policy and coverage refusal now asks the agent to tell you what it skipped and why if the refusal leaves work undone. Reason markers are unchanged. Tools that match refusals by their wording need the new text.
+
+Five refusals also name a command the agent can run instead.
 
 - A refused read inside another app's container (`app_data`) names the commands that touch only the named path: `cat`, `grep`, the runtime's file-read tool and `ls -ld`. The previous text said to name one file by its literal path, yet `ls` without `-d` and `rg` are refused even then, so agents that followed it were refused again.
 - A refused environment dump (`variable_dump`) names `printenv <NAME>` for one variable that is not a credential, and says that filtering the dump does not make it permitted. Its alternative for listing variable names now works under both Bash and zsh; the previous one, `compgen -e`, exists only in Bash and failed in runtimes that run commands under zsh.

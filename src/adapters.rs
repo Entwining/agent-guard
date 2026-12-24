@@ -224,8 +224,8 @@ pub fn render(consumer: Consumer, result: &Result<Evaluation, CheckError>) -> Wi
         stdout: String::new(),
         stderr: String::new(),
     };
-    let (class, id, reason): (_, _, std::borrow::Cow<'_, str>) = match result {
-        Err(error) => ("error", error.kind.id(), error.consumer_message().into()),
+    let (class, id, reason, trigger) = match result {
+        Err(error) => ("error", error.kind.id(), error.consumer_message(), None),
         Ok(evaluation) => match &evaluation.outcome {
             Outcome::NoObjection => return wire,
             Outcome::SoftAdvice(advice) => {
@@ -243,40 +243,48 @@ pub fn render(consumer: Consumer, result: &Result<Evaluation, CheckError>) -> Wi
                 }
                 return wire;
             }
-            Outcome::ProtectedDenial { reason, .. } => {
-                let message = reason.rule.message();
-                (
-                    "policy",
-                    reason.rule.id(),
-                    match &reason.trigger {
-                        Some(trigger) => format!("{message} Triggered by `{trigger}`.").into(),
-                        None => message.into(),
-                    },
-                )
-            }
+            Outcome::ProtectedDenial { reason, .. } => (
+                "policy",
+                reason.rule.id(),
+                reason.rule.message(),
+                reason.trigger.as_deref(),
+            ),
             Outcome::CoverageInsufficient { .. } => return wire,
             Outcome::Refused(cause) => (
                 "coverage",
                 cause.id(),
-                crate::policy::refusal_message(cause).into(),
+                crate::policy::refusal_message(cause),
+                None,
             ),
         },
     };
     wire.exit = 2;
-    wire.stderr = denial_text(consumer, class, id, &reason);
+    wire.stderr = denial_text(consumer, class, id, reason, trigger);
     wire
 }
 
 // The marker is the first token of the hook's reason, ahead of `DENIED:`, so a
 // session index can attribute the block without matching its wording. Claude
 // Code shows the reason as a hook error, so its text states the disposition.
-fn denial_text(consumer: Consumer, class: &str, id: &str, reason: &str) -> String {
+fn denial_text(
+    consumer: Consumer,
+    class: &str,
+    id: &str,
+    reason: &str,
+    trigger: Option<&str>,
+) -> String {
     let disposition = if consumer == Consumer::Claude {
         "DENIED: "
     } else {
         ""
     };
-    format!("[{class}:agent-guard/{id}] {disposition}{reason}\n")
+    let report = if class == "error" {
+        ""
+    } else {
+        " If this refusal leaves any work undone, tell the user what you skipped and why."
+    };
+    let trigger = trigger.map_or_else(String::new, |word| format!(" Triggered by `{word}`."));
+    format!("[{class}:agent-guard/{id}] {disposition}{reason}{report}{trigger}\n")
 }
 
 /// Consumers authorize a call from the hook wire, never from an internal verdict label.

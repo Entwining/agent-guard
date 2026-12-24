@@ -138,6 +138,11 @@ fn every_blocking_reason_leads_with_its_fixture_marker() {
                 consumer == Consumer::Claude,
                 "{consumer:?} {kind}"
             );
+            assert_eq!(
+                reason.matches(str_field(&fixture, "refusal")).count(),
+                usize::from(*class != "error"),
+                "{consumer:?} {kind}"
+            );
             let shared = reasons
                 .entry((consumer as u8, class, id))
                 .or_insert_with(|| wire.stderr.clone());
