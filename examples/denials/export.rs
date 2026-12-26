@@ -127,21 +127,74 @@ fn sql(query: &str) -> Result<Vec<Value>, String> {
         .args(["sql", query])
         .output()
         .map_err(|e| format!("sessidx: {e}"))?;
-    let mut rows = Vec::new();
-    for line in String::from_utf8_lossy(&output.stdout).lines() {
-        let record: Value =
-            serde_json::from_str(line).map_err(|e| format!("sessidx output: {e}"))?;
-        match record["type"].as_str() {
-            Some("row") => rows.push(record["data"].clone()),
-            Some("end") if record["complete"] == json!(true) && record["error"].is_null() => {
-                return Ok(rows);
-            }
-            Some("end") => return Err(format!("sessidx result incomplete: {}", record["error"])),
-            _ => {}
+    let stdout = str::from_utf8(&output.stdout).map_err(|e| format!("sessidx output: {e}"))?;
+    sql_rows(stdout).map_err(|e| format!("{e} ({})", output.status))
+}
+
+fn sql_rows(stdout: &str) -> Result<Vec<Value>, String> {
+    let mut records = stdout.lines().map(|line| {
+        serde_json::from_str::<Value>(line).map_err(|e| format!("sessidx output: {e}"))
+    });
+    let missing = "sessidx printed no end record";
+    let end = records.next_back().transpose()?.ok_or(missing)?;
+    // Since 0.0.28, only "sessidx" is reserved. Even {"type":"end"} can be a row.
+    let bare = end["sessidx"] == "end";
+    if !bare && end["type"] != "end" {
+        return Err(missing.into());
+    }
+    if !end["error"].is_null() {
+        return Err(format!("sessidx: {}", end["error"]));
+    }
+    if end["complete"] != true {
+        return Err("sessidx result incomplete".into());
+    }
+    if bare {
+        let begin = records.next().transpose()?;
+        if begin.is_none_or(|r| r["sessidx"] != "begin") {
+            return Err("sessidx printed no begin record".into());
         }
     }
-    Err(format!(
-        "sessidx printed no end record (status {})",
-        output.status
-    ))
+    let mut rows = Vec::new();
+    for record in records {
+        let mut record = record?;
+        if bare && record.is_object() && record.get("sessidx").is_none() {
+            rows.push(record);
+        } else if !bare && record["type"] == "row" && record["data"].is_object() {
+            rows.push(record["data"].take());
+        } else {
+            return Err("invalid sessidx sql row".into());
+        }
+    }
+    Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sql_preserves_columns_in_bare_and_wrapped_rows() {
+        let bare = r#"{"sessidx":"begin","rows":1,"complete":true,"stale":false}
+{"event":7,"type":"end"}
+{"sessidx":"end","rows":1,"complete":true,"stale":false}"#;
+        let wrapped = r#"{"type":"row","data":{"event":7,"type":"end"}}
+{"type":"end","complete":true,"stale":false,"searched":{"returned":1}}"#;
+        for output in [bare, wrapped] {
+            assert_eq!(sql_rows(output).unwrap(), [json!({"event":7,"type":"end"})]);
+        }
+    }
+
+    #[test]
+    fn sql_requires_a_complete_result_even_when_empty() {
+        let begin = r#"{"sessidx":"begin","rows":0,"complete":true,"stale":false}"#;
+        let end = r#"{"sessidx":"end","rows":0,"complete":true,"stale":false}"#;
+        let empty = format!("{begin}\n{end}");
+        assert!(sql_rows(&empty).unwrap().is_empty());
+        assert!(sql_rows(begin).is_err());
+        assert!(sql_rows(end).is_err());
+        assert!(sql_rows(&empty.replace("true", "false")).is_err());
+        let error =
+            r#"{"sessidx":"end","complete":false,"stale":null,"error":"run sessidx index"}"#;
+        assert!(sql_rows(error).unwrap_err().contains("run sessidx index"));
+    }
 }
