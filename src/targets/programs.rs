@@ -2,7 +2,7 @@ use super::*;
 mod builtins;
 mod executables;
 mod readers;
-pub(crate) use readers::{Intake, intake};
+pub(crate) use readers::{Intake, filter, intake};
 
 pub(super) fn infer(
     program: &str,
@@ -72,7 +72,11 @@ pub(super) fn infer(
             infer_listing(program, args, command, cwd, host, effects, depth)
         }
         "tar" => return unknown_conventions(Walk::Visible, infer_tar(args, cwd, host, effects)),
-        "jq" | "yq" => return unknown_conventions(Walk::None, readers::filter(program, args)),
+        "jq" | "yq" => {
+            // Keep shell code observed before label_options marked operands after -- as paths.
+            let (claimed, _) = filter(program, &command.argv[index + 1..], command.shown);
+            return unknown_conventions(Walk::None, claimed);
+        }
         "rm" | "mv" | "ln" => resource_changes::infer(program, args, cwd, host, effects),
         "git" => infer_git(args, cwd, inputs, command, effects),
         "ctags" => {

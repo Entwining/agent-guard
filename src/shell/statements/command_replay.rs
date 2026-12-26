@@ -215,7 +215,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             for stream in streams {
                 for output in &stream.known {
                     for input in &shell::pipeline::xargs_here_input(command, output) {
-                        self.replay_xargs(input, depth)?;
+                        self.replay_input(input, depth)?;
                     }
                 }
             }
@@ -225,7 +225,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     crate::record::Direction::Heredoc | crate::record::Direction::Herestring
                 ) {
                     for input in &shell::pipeline::xargs_here_input(command, &redirect.target) {
-                        self.replay_xargs(input, depth)?;
+                        self.replay_input(input, depth)?;
                     }
                 }
             }

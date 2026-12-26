@@ -11,7 +11,7 @@ struct Pipe {
 }
 
 impl<'a, 'b> Evaluator<'a, 'b> {
-    pub(super) fn replay_xargs(
+    pub(super) fn replay_input(
         &mut self,
         input: &shell::pipeline::InputSource,
         depth: usize,
@@ -79,9 +79,16 @@ impl<'a, 'b> Evaluator<'a, 'b> {
             let (left, right) =
                 self.output.script.commands[pipe.start..].split_at_mut(middle - pipe.start);
             shell::pipeline::mark_walked_input(left, right);
-            let sources = shell::pipeline::xargs_replacements(left, right);
+            let mut sources = shell::pipeline::xargs_replacements(left, right);
+            if let [consumer] = right {
+                for (command, sink) in left.iter_mut().zip(&self.outputs[pipe.start..]) {
+                    if *sink == destination::Sink::Pipe(pipe.channel) {
+                        sources.extend(shell::pipeline::rex_shell(command, consumer));
+                    }
+                }
+            }
             for input in &sources {
-                self.replay_xargs(input, depth)?;
+                self.replay_input(input, depth)?;
             }
             let outer = pipes
                 .last_mut()
