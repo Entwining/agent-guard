@@ -102,26 +102,7 @@ fn genuine_piece_fault_is_f_and_retains_independent_code() {
     let mut pieces = word::parse(raw, &ParserOptions::default()).unwrap();
     pieces.last_mut().unwrap().end_index = raw.len() + 1;
     let lexical = Lexed::scan(raw).unwrap();
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     let error = fill(
         raw,
         &pieces,
@@ -277,26 +258,7 @@ fn arithmetic_piece_end_is_checked_against_lexer() {
     let mut pieces = word::parse(raw, &ParserOptions::default()).unwrap();
     pieces[0].end_index -= 1;
     let lexical = Lexed::scan(raw).unwrap();
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     fill(
         raw,
         &pieces,
@@ -335,26 +297,7 @@ fn reverse_substitution_end_is_unsupported_and_retains_code() {
     pieces[0].end_index = raw.len();
     pieces.truncate(1);
     let lexical = Lexed::scan(raw).unwrap();
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     fill(
         raw,
         &pieces,
@@ -392,26 +335,7 @@ fn covered_substitution_does_not_reexpand_body_as_word_data() {
     let raw = "$(echo hi # )\nprintf ${secret})tail";
     let pieces = word::parse(raw, &ParserOptions::default()).unwrap();
     let lexical = Lexed::scan(raw).unwrap();
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     fill(
         raw,
         &pieces,

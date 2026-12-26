@@ -6,7 +6,7 @@ use crate::record::ConfigDir;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-const APP_DATA_TREES: &[&str] = &[
+pub(super) const APP_DATA_TREES: &[&str] = &[
     "containers",
     "group containers",
     "mobile documents",
@@ -313,7 +313,7 @@ pub(super) fn environment_example(name: &str) -> bool {
 #[derive(Clone, Copy, Default)]
 pub(super) struct LiteralState {
     parts: usize,
-    library_mismatch: bool,
+    library_mismatch: [bool; 2],
     pub appdata: bool,
     ssh_depth: Option<usize>,
     ssh_private: bool,
@@ -327,18 +327,26 @@ pub(super) struct LiteralState {
 
 impl LiteralState {
     pub fn path(path: &str, library: &[String]) -> Self {
-        path.split('/')
-            .fold(Self::default(), |state, part| state.advance(part, library))
+        path.split('/').fold(Self::default(), |state, part| {
+            state.advance(part, library, None)
+        })
     }
 
-    fn advance(mut self, original: &str, library: &[String]) -> Self {
+    fn advance(mut self, original: &str, home: &[String], resolved: Option<&[String]>) -> Self {
         let part = super::fold(original);
-        self.appdata |= !self.library_mismatch
-            && self.parts == library.len()
-            && APP_DATA_TREES.contains(&part.as_str());
-        self.library_mismatch |= library
-            .get(self.parts)
-            .is_none_or(|expected| *expected != part);
+        // Only the Library prefix depends on which spelling of HOME we follow.
+        for (mismatch, library) in self
+            .library_mismatch
+            .iter_mut()
+            .zip([Some(home), resolved].into_iter().flatten())
+        {
+            self.appdata |= !*mismatch
+                && self.parts == library.len()
+                && APP_DATA_TREES.contains(&part.as_str());
+            *mismatch |= library
+                .get(self.parts)
+                .is_none_or(|expected| *expected != part);
+        }
         self.ssh_depth = match self.ssh_depth {
             Some(depth) => Some(depth + 1),
             None => (part == ".ssh").then_some(0),
@@ -394,8 +402,8 @@ impl LiteralState {
 pub(super) struct LiteralWalk {
     home: Rc<[String]>,
     resolved_home: Option<Rc<[String]>>,
-    state: (LiteralState, LiteralState),
-    ancestors: Vec<(LiteralState, LiteralState)>,
+    state: LiteralState,
+    ancestors: Vec<LiteralState>,
 }
 
 impl LiteralWalk {
@@ -403,7 +411,7 @@ impl LiteralWalk {
         let mut walk = Self {
             home,
             resolved_home,
-            state: (LiteralState::default(), LiteralState::default()),
+            state: LiteralState::default(),
             ancestors: Vec::new(),
         };
         walk.restart();
@@ -415,29 +423,17 @@ impl LiteralWalk {
         self.state = self.root();
     }
 
-    fn root(&self) -> (LiteralState, LiteralState) {
-        (
-            LiteralState::default().advance("", &self.home),
-            self.resolved_home
-                .as_ref()
-                .map_or_else(LiteralState::default, |home| {
-                    LiteralState::default().advance("", home)
-                }),
-        )
+    fn root(&self) -> LiteralState {
+        LiteralState::default().advance("", &self.home, self.resolved_home.as_deref())
     }
 
     pub fn push(&mut self, part: &str, projected_root: bool) {
-        let (home, resolved) = self.state;
         self.ancestors.push(self.state);
         self.state = if projected_root {
             self.root()
         } else {
-            (
-                home.advance(part, &self.home),
-                self.resolved_home
-                    .as_ref()
-                    .map_or(resolved, |home| resolved.advance(part, home)),
-            )
+            self.state
+                .advance(part, &self.home, self.resolved_home.as_deref())
         };
     }
 
@@ -448,12 +444,7 @@ impl LiteralWalk {
     }
 
     pub fn protection(&self) -> Option<Protection> {
-        let (home, resolved) = self.state;
-        home.protection().or_else(|| {
-            self.resolved_home
-                .as_ref()
-                .and_then(|_| resolved.protection())
-        })
+        self.state.protection()
     }
 }
 

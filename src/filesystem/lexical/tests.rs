@@ -1,6 +1,19 @@
 use super::*;
 
 #[test]
+fn resolved_home_walk() {
+    let mut owner = Lexical::new(None, &[], &[]);
+    let mut walk = owner.literal_walk("/alias", Some("/real/user"));
+    for part in ["real", "user", "Library", "Containers"] {
+        walk.push(part, false);
+    }
+    assert_eq!(walk.protection(), Some(Protection::AppData));
+    walk.pop();
+    walk.push("public", false);
+    assert_eq!(walk.protection(), None);
+}
+
+#[test]
 fn repeated_paths_and_prefixes_prepare_once_per_domain() {
     for width in [2, 4, 8, 16] {
         for depth in [1, 2, 4, 8] {

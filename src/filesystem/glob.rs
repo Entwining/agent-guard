@@ -397,10 +397,6 @@ pub(crate) fn escape_literal(subject: &str) -> String {
         .collect()
 }
 
-pub(crate) fn grep_pattern(root: &str, pattern: &str) -> String {
-    search_glob(&escape_literal(root), pattern)
-}
-
 /// The Grep tool and ripgrep's `--glob` apply a separator-free glob to
 /// basenames at every depth and a glob with a separator to its whole path.
 pub(crate) fn search_glob(root_pattern: &str, glob: &str) -> String {

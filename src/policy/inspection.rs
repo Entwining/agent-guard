@@ -12,18 +12,13 @@ use crate::{
 };
 
 impl Inspection<'_> {
-    /// Name bounds turn a hidden walk into reads of the files they select; an
-    /// unbounded walk of an unprotected root names no protected file.
-    fn narrowed_reads(
+    fn selected_reads(
         &mut self,
-        target: &Target,
+        root: &Target,
         cwd: &str,
         source: EffectSource,
     ) -> Result<(), CheckError> {
-        for read in target.narrowed.iter().flatten() {
-            self.target(read, cwd, source)?;
-        }
-        Ok(())
+        root.selected_reads(|read| self.target(read, cwd, source))
     }
     pub(super) fn effect(&mut self, effect: EffectRecord) {
         if !self.effects.contains(&effect) {
@@ -60,7 +55,7 @@ impl Inspection<'_> {
             target.effect = Effect::Meta;
         }
         // A denial names the path before link resolution, which rewrites it below.
-        let written = target.unresolved.clone();
+        let written = named.unresolved.as_str();
         // Broad traversal is independent of a narrower credential identity.
         // Decide a lexical root before probes, then check resolved aliases below.
         let broad_access = !matches!(target.via, Via::Items | Via::Filter | Via::Narrow)
@@ -71,16 +66,15 @@ impl Inspection<'_> {
             {
                 self.broad_root_queries += 1;
             }
-            Some((
-                target.path.clone(),
+            Some(
                 self.resolver
                     .broad(&target.pattern_path(), &self.context.home, target.glob)?,
-            ))
+            )
         } else {
             None
         };
-        if lexical_broad.as_ref().is_some_and(|(_, matched)| *matched) {
-            self.broad_root(&written);
+        if lexical_broad == Some(true) {
+            self.broad_root(written);
         }
         // A literal relative ~/ prefix stays anchored at cwd, including with a
         // runtime-derived suffix. Its link aliases still need normal resolution.
@@ -90,7 +84,7 @@ impl Inspection<'_> {
                 return Ok(());
             }
             let Some(kind) = self.resolver.credential(&target, &self.context.home)? else {
-                return Ok(());
+                return self.selected_reads(named, cwd, source);
             };
             Identity::Protected(kind)
         } else if (target.expands || target.runtime_unknown)
@@ -101,7 +95,7 @@ impl Inspection<'_> {
         } else {
             self.resolver.target(&mut target, cwd, self.probe)?
         };
-        self.declaration(named, &target, &written);
+        self.declaration(named, &target, written);
         match identity {
             Identity::Protected(kind) => {
                 // A secret in a container keeps App Data's limits as well as
@@ -116,53 +110,31 @@ impl Inspection<'_> {
                 };
                 if touches(&target, kind) {
                     let rule = target_rule(&target, kind, &self.context.home, &mut self.resolver)?;
-                    if kind == Protection::AppData {
-                        self.appdata_reason
-                            .get_or_insert_with(|| (rule, written.clone()));
-                    }
-                    self.effect(EffectRecord::ProtectedTarget {
-                        protection: kind,
-                        write: matches!(target.effect, Effect::Write | Effect::Change),
-                        source,
-                    });
-                    self.denial.get_or_insert_with(|| Reason {
-                        effect: if target.effect == Effect::Change {
-                            format!("relocate protected {kind:?} content to an unprotected name")
-                        } else if target.effect == Effect::Write {
-                            format!("write protected location; {} is excluded", kind.effect())
-                        } else {
-                            kind.effect().to_owned()
-                        },
-                        rule,
-                        trigger: Some(written.clone()),
-                    });
+                    self.protected(kind, target.effect, source, rule, written);
+                } else if !named.selection.is_empty() {
+                    self.selected_reads(named, cwd, source)?;
                 }
             }
-            Identity::Bound => self.gap(CoverageGap::IdentityBound),
-            Identity::InodeAlias => self.gap(CoverageGap::InodeAlias),
-            Identity::InheritedInput => {
-                self.gap(CoverageGap::UnresolvedTarget);
-                if target.walk == Walk::Hidden && target.effect == Effect::Read {
-                    self.narrowed_reads(&target, cwd, source)?;
-                }
+            Identity::Bound | Identity::InodeAlias | Identity::InheritedInput => {
+                self.gap(match identity {
+                    Identity::Bound => CoverageGap::IdentityBound,
+                    Identity::InodeAlias => CoverageGap::InodeAlias,
+                    _ => CoverageGap::UnresolvedTarget,
+                });
+                self.selected_reads(named, cwd, source)?;
             }
-            Identity::Public(path) => self.public_target(
-                &target,
-                &written,
-                &path,
-                lexical_broad.as_ref(),
-                cwd,
-                source,
-            )?,
+            Identity::Public(path) => {
+                self.public_target(&target, named, &path, lexical_broad, cwd, source)?
+            }
         }
         Ok(())
     }
     fn public_target(
         &mut self,
         target: &Target,
-        written: &str,
+        named: &Target,
         path: &str,
-        lexical_broad: Option<&(String, bool)>,
+        lexical_broad: Option<bool>,
         cwd: &str,
         source: EffectSource,
     ) -> Result<(), CheckError> {
@@ -170,23 +142,23 @@ impl Inspection<'_> {
             Identity::Public(path) => path,
             Identity::Bound => {
                 self.gap(CoverageGap::IdentityBound);
-                return Ok(());
+                return self.selected_reads(named, cwd, source);
             }
             Identity::InodeAlias => {
                 self.gap(CoverageGap::InodeAlias);
-                return Ok(());
+                return self.selected_reads(named, cwd, source);
             }
             Identity::InheritedInput => {
                 self.gap(CoverageGap::UnresolvedTarget);
-                return Ok(());
+                return self.selected_reads(named, cwd, source);
             }
             Identity::Protected(_) => self.context.home.clone(),
         };
-        let resolved_broad = if let Some((lexical_path, matched)) = lexical_broad
-            && lexical_path == path
+        let resolved_broad = if let Some(matched) = lexical_broad
+            && named.path == path
             && resolved_home == self.context.home
         {
-            *matched
+            matched
         } else if lexical_broad.is_some() {
             #[cfg(test)]
             {
@@ -198,22 +170,52 @@ impl Inspection<'_> {
             false
         };
         if resolved_broad {
-            self.broad_root(written);
+            self.broad_root(&named.unresolved);
         }
         if !resolved_broad
-            && target.walk == Walk::Hidden
-            && target.effect == Effect::Read
-            && target.narrowed.is_some()
+            && !target.selection.is_empty()
             && self
                 .resolver
                 .may_traverse(target, &resolved_home, self.probe)?
         {
-            self.narrowed_reads(target, cwd, source)?;
+            self.selected_reads(named, cwd, source)?;
         }
         Ok(())
     }
-    /// The denial is decided after inspection, where App Data takes
-    /// precedence over a broad root.
+    fn protected(
+        &mut self,
+        kind: Protection,
+        effect: Effect,
+        source: EffectSource,
+        rule: DenialRule,
+        written: &str,
+    ) {
+        let write = matches!(effect, Effect::Write | Effect::Change);
+        self.effect(EffectRecord::ProtectedTarget {
+            protection: kind,
+            write,
+            source,
+        });
+        let appdata = kind == Protection::AppData;
+        let denial = if appdata {
+            &mut self.appdata_reason
+        } else {
+            &mut self.denial
+        };
+        denial.get_or_insert_with(|| Reason {
+            effect: if source == EffectSource::Cwd && (appdata || effect == Effect::Read) {
+                format!("protected cwd: {}", kind.effect())
+            } else if effect == Effect::Change && !appdata {
+                format!("relocate protected {kind:?} content to an unprotected name")
+            } else if write {
+                format!("write protected location; {} is excluded", kind.effect())
+            } else {
+                kind.effect().to_owned()
+            },
+            rule,
+            trigger: Some(written.to_owned()),
+        });
+    }
     fn broad_root(&mut self, written: &str) {
         self.broad_trigger.get_or_insert_with(|| written.to_owned());
         self.effect(EffectRecord::BroadRoot);
@@ -234,24 +236,12 @@ impl Inspection<'_> {
         let mut target = Target::new(cwd.to_owned(), Effect::Read, Walk::None, Via::Cwd);
         match self.resolver.target(&mut target, cwd, self.probe)? {
             Identity::Protected(kind) => {
-                if kind == Protection::AppData {
-                    self.appdata_reason
-                        .get_or_insert_with(|| (DenialRule::AppData, cwd.to_owned()));
-                }
-                self.effect(EffectRecord::ProtectedTarget {
-                    protection: kind,
-                    write: false,
-                    source: EffectSource::Cwd,
-                });
-                self.denial.get_or_insert_with(|| Reason {
-                    effect: format!("protected cwd: {}", kind.effect()),
-                    rule: if kind == Protection::AppData {
-                        DenialRule::AppData
-                    } else {
-                        DenialRule::Ssh
-                    },
-                    trigger: Some(cwd.to_owned()),
-                });
+                let rule = if kind == Protection::AppData {
+                    DenialRule::AppData
+                } else {
+                    DenialRule::Ssh
+                };
+                self.protected(kind, Effect::Read, EffectSource::Cwd, rule, cwd);
             }
             Identity::Bound => self.gap(CoverageGap::IdentityBound),
             Identity::InodeAlias => self.gap(CoverageGap::InodeAlias),
@@ -514,6 +504,8 @@ fn target_rule(
     } else if target.effect == Effect::Read && resolver.credential(target, home)?.is_some() {
         if target.sends {
             DenialRule::Upload
+        } else if matches!(target.via, Via::Filter | Via::Narrow) {
+            DenialRule::SearchFilter
         } else {
             DenialRule::File
         }

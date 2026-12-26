@@ -23,33 +23,14 @@ pub(super) fn expand_process_input(
         .filter(|value| value.known)
         .map(|value| value.text.clone())
         .collect();
-    let unknown = candidates.iter().any(|value| value.unknown);
+    let unknown = candidates.iter().any(|value| !value.cuts.is_empty());
     let mut word = Word::literal(format!("{}__observed_stream__", input.prefix));
     word.stream = Some(Box::new(crate::record::StreamOutput {
         value: output,
         known,
         unknown,
     }));
-    Ok(vec![Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        split: vec![word.clone()],
-        word,
-        positional: false,
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    }])
+    Ok(vec![Expanded::single(word)])
 }
 
 pub(super) fn expand_positional_argv(
@@ -103,30 +84,7 @@ pub(super) fn expand_positional_argv(
         if list.concatenate && list.quoted {
             arguments = vec![join_arguments(&arguments)];
         }
-        let word = arguments
-            .first()
-            .cloned()
-            .unwrap_or_else(|| Word::literal(String::new()));
-        results.push(Expanded {
-            named_tildes: std::collections::BTreeSet::new(),
-            modifiers: false,
-            unset_parameters: std::collections::BTreeSet::new(),
-            empty_parameters: std::collections::BTreeSet::new(),
-            unknown_splitting: false,
-            word,
-            split: arguments,
-            positional: true,
-            nested: Vec::new(),
-            arithmetic: Vec::new(),
-            references: Vec::new(),
-            assignments: Vec::new(),
-            conditional_assignments: Vec::new(),
-            tilde: false,
-            parameters: Vec::new(),
-            unsupported: false,
-            lexical_ranges: Vec::new(),
-            uncertain_decisions: false,
-        });
+        results.push(Expanded::positional(arguments, false));
     }
     Some(results)
 }

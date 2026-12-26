@@ -7,7 +7,11 @@ fn branch_tags_do_not_make_unknown_output_known() {
     let unknown = builder.unknown();
     let flow = builder.sequence(vec![tag, unknown]);
     let values = builder.candidates(&flow).unwrap();
-    assert!(values.iter().all(|value| value.unknown && !value.known));
+    assert!(
+        values
+            .iter()
+            .all(|value| !value.cuts.is_empty() && !value.known)
+    );
     assert_eq!(values[0].guard, Guard::from([(3, 1)]));
 }
 

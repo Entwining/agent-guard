@@ -26,26 +26,7 @@ pub(super) fn fragment(
     expansion: &ExpansionContext<'_>,
     parameter_word: bool,
 ) -> Result<Expanded, CheckError> {
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     let (lexical, error) = crate::shell::lexer::Lexed::parameter_fragment(raw, context);
     match error {
         Some(crate::shell::lexer::LexError::Nesting) => {

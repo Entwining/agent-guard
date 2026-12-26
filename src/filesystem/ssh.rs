@@ -21,6 +21,18 @@ pub(super) fn checked_stat(
     probe: &mut dyn Probe,
     lexical: &mut lexical::Lexical,
 ) -> Result<Option<Metadata>, CheckError> {
+    check_stat_path(path, home, resolved_home, lexical)?;
+    probe.stat(Path::new(path)).map_err(|_| CheckError {
+        kind: CheckErrorKind::ProbeFault,
+    })
+}
+
+pub(super) fn check_stat_path(
+    path: &str,
+    home: &str,
+    resolved_home: &str,
+    lexical: &mut lexical::Lexical,
+) -> Result<(), CheckError> {
     // The caller has already decided protected spellings; keep that stop at the
     // probe boundary too, including aliases under a resolved HOME.
     if lexical
@@ -31,9 +43,7 @@ pub(super) fn checked_stat(
             kind: CheckErrorKind::ProbeFault,
         });
     }
-    probe.stat(Path::new(path)).map_err(|_| CheckError {
-        kind: CheckErrorKind::ProbeFault,
-    })
+    Ok(())
 }
 
 pub(super) fn same_file(

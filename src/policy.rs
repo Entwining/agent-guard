@@ -2,7 +2,7 @@ use crate::{
     Advice, CheckError, CheckErrorKind, Coverage, CoverageGap, DenialRule, EffectRecord,
     EffectSource, Evaluation, Outcome, Reason, Recovery, RecoveryStep, Refusal,
     adapters::{self, Consumer, Operation},
-    filesystem::{self, Probe, Protection},
+    filesystem::{self, Probe},
     limits::MAX_INPUT_BYTES,
     record::{Effect, Via, Walk},
     shell,
@@ -174,32 +174,14 @@ fn inspect(
     credential_dirs: &[String],
     declaration_paths: &[String],
 ) -> Result<(Evaluation, bool), CheckError> {
-    let mut inspection = Inspection {
+    let mut inspection = Inspection::new(
         context,
-        declaration_paths,
         probe,
-        resolver: filesystem::Resolver::with_deadline(
-            &context.home,
-            catalog,
-            deadline,
-            &context.config_dirs,
-            credential_dirs,
-        ),
-        gaps: Vec::new(),
-        denial: None,
-        appdata_reason: None,
-        broad_trigger: None,
-        session_kill_trigger: None,
-        workflow_trigger: None,
-        claude_git: None,
-        advice: Vec::new(),
-        effects: Vec::new(),
-        #[cfg(test)]
-        source_entries: 0,
-        #[cfg(test)]
-        broad_root_queries: 0,
+        catalog,
         deadline,
-    };
+        credential_dirs,
+        declaration_paths,
+    );
     match inspect_operation(&mut inspection, decoded) {
         // Inspection stopped with an unchecked remainder; earlier findings stand.
         Err(CheckError {
@@ -220,8 +202,7 @@ struct Inspection<'a> {
     resolver: filesystem::Resolver<'a>,
     gaps: Vec<CoverageGap>,
     denial: Option<Reason>,
-    /// The App Data rule and the path that first reached it.
-    appdata_reason: Option<(DenialRule, String)>,
+    appdata_reason: Option<Reason>,
     broad_trigger: Option<String>,
     session_kill_trigger: Option<String>,
     workflow_trigger: Option<String>,
@@ -235,7 +216,43 @@ struct Inspection<'a> {
     deadline: Option<std::time::Instant>,
 }
 
-impl Inspection<'_> {
+impl<'a> Inspection<'a> {
+    fn new(
+        context: &'a Context,
+        probe: &'a mut dyn Probe,
+        catalog: &'a filesystem::FirmlinkTable,
+        deadline: Option<std::time::Instant>,
+        credential_dirs: &'a [String],
+        declaration_paths: &'a [String],
+    ) -> Self {
+        Self {
+            context,
+            declaration_paths,
+            probe,
+            resolver: filesystem::Resolver::with_deadline(
+                &context.home,
+                catalog,
+                deadline,
+                &context.config_dirs,
+                credential_dirs,
+            ),
+            gaps: Vec::new(),
+            denial: None,
+            appdata_reason: None,
+            broad_trigger: None,
+            session_kill_trigger: None,
+            workflow_trigger: None,
+            claude_git: None,
+            advice: Vec::new(),
+            effects: Vec::new(),
+            #[cfg(test)]
+            source_entries: 0,
+            #[cfg(test)]
+            broad_root_queries: 0,
+            deadline,
+        }
+    }
+
     fn apply_workflows(
         &mut self,
         command: &shell::CommandRecord,
@@ -329,24 +346,17 @@ fn inspect_operation(
                     &inspection.context.home,
                 )
             };
-            let positive: Vec<_> = globs
+            let mut target = Target::new(root, Effect::Read, Walk::Visible, Via::Tool);
+            target.search = true;
+            target.selection.globs = globs
                 .iter()
                 .filter(|glob| !glob.is_empty() && !glob.starts_with('!'))
+                .cloned()
                 .collect();
-            let mut target = Target::new(root.clone(), Effect::Read, Walk::Visible, Via::Tool);
-            target.search = true;
-            target.bounds = filesystem::filter_bounds(positive.iter().map(|glob| glob.as_str()));
+            target.bounds =
+                filesystem::filter_bounds(target.selection.globs.iter().map(String::as_str));
+            target.selection.hidden = true;
             inspection.target(&target, &decoded.cwd, EffectSource::Operand)?;
-            for glob in positive {
-                let mut target = Target::new(
-                    filesystem::grep_pattern(&root, glob),
-                    Effect::Read,
-                    Walk::None,
-                    Via::Filter,
-                );
-                target.glob = true;
-                inspection.target(&target, &decoded.cwd, EffectSource::Operand)?;
-            }
         }
         Operation::Shell(source) => {
             shell::check_nesting(source)?;
@@ -364,109 +374,62 @@ fn inspect_operation(
 }
 
 fn finish_inspection(mut inspection: Inspection<'_>, cwd: &str) -> Evaluation {
-    let context = inspection.context;
-    let coverage = if inspection.gaps.is_empty() {
-        Coverage::SupportedPreflight
-    } else {
-        Coverage::LimitedPreflight(inspection.gaps.clone())
-    };
-    prioritize_protection(&mut inspection);
-    if inspection.denial.is_none()
-        && let Some(reason) = inspection
-            .claude_git
-            .take()
-            .and_then(claude_git::Check::denial)
-    {
-        inspection.effect(EffectRecord::SandboxedGitWrite);
-        inspection.denial = Some(reason);
-    }
-    if let Some(reason) = inspection.denial {
-        let recovery = recovery(context, cwd, &reason.effect);
-        return Evaluation {
-            outcome: Outcome::ProtectedDenial { reason, recovery },
-            coverage,
-            effects: inspection.effects,
-        };
-    }
-    // A part the guard cannot model is not evidence of a protected access:
-    // only a recognized protected effect denies, and checker faults block
-    // before this point.
-    if let Some(cause) = inspection.gaps.first() {
-        return Evaluation {
-            outcome: Outcome::CoverageInsufficient {
-                cause: cause.clone(),
-            },
-            coverage,
-            effects: inspection.effects,
-        };
-    }
-    let outcome = if inspection.advice.is_empty() {
+    // App Data outranks broad roots. Both outrank other protected accesses,
+    // which take precedence over Rex and local workflow denials.
+    let reason = inspection
+        .appdata_reason
+        .take()
+        .or_else(|| {
+            inspection.broad_trigger.take().map(|root| Reason {
+                effect: format!(
+                    "broad recursive root reaches protected locations; HOME {} is excluded",
+                    inspection.context.home
+                ),
+                rule: DenialRule::Broad,
+                trigger: Some(root),
+            })
+        })
+        .or(inspection.denial.take())
+        .or_else(|| {
+            inspection.session_kill_trigger.take().map(|block| Reason {
+                effect: "end the whole Rex session that holds a block".into(),
+                rule: DenialRule::SessionKillByBlockId,
+                trigger: Some(block),
+            })
+        })
+        .or_else(|| {
+            inspection.workflow_trigger.take().map(|name| Reason {
+                effect: "run a command excluded by a local workflow rule".into(),
+                rule: DenialRule::Workflow,
+                trigger: Some(name),
+            })
+        })
+        .or_else(|| {
+            let reason = inspection.claude_git.take()?.denial()?;
+            inspection.effect(EffectRecord::SandboxedGitWrite);
+            Some(reason)
+        });
+    let outcome = if let Some(reason) = reason {
+        let recovery = recovery(inspection.context, cwd, &reason.effect);
+        Outcome::ProtectedDenial { reason, recovery }
+    } else if let Some(cause) = inspection.gaps.first() {
+        Outcome::CoverageInsufficient {
+            cause: cause.clone(),
+        }
+    } else if inspection.advice.is_empty() {
         Outcome::NoObjection
     } else {
         Outcome::SoftAdvice(inspection.advice)
+    };
+    let coverage = if inspection.gaps.is_empty() {
+        Coverage::SupportedPreflight
+    } else {
+        Coverage::LimitedPreflight(inspection.gaps)
     };
     Evaluation {
         outcome,
         coverage,
         effects: inspection.effects,
-    }
-}
-
-fn prioritize_protection(inspection: &mut Inspection<'_>) {
-    let context = inspection.context;
-    let appdata = inspection.effects.iter().find(|effect| {
-        matches!(
-            effect,
-            EffectRecord::ProtectedTarget {
-                protection: Protection::AppData,
-                ..
-            }
-        )
-    });
-    if let Some(EffectRecord::ProtectedTarget { write, source, .. }) = appdata {
-        inspection.denial = Some(Reason {
-            effect: match source {
-                EffectSource::Cwd => "protected cwd: read protected App Data".into(),
-                _ if *write => {
-                    "write protected location; read protected App Data is excluded".into()
-                }
-                _ => "read protected App Data".into(),
-            },
-            rule: inspection
-                .appdata_reason
-                .as_ref()
-                .map_or(DenialRule::AppData, |(rule, _)| *rule),
-            trigger: inspection
-                .appdata_reason
-                .as_ref()
-                .map(|(_, trigger)| trigger.clone()),
-        });
-    } else if inspection.effects.contains(&EffectRecord::BroadRoot) {
-        inspection.denial = Some(Reason {
-            effect: format!(
-                "broad recursive root reaches protected locations; HOME {} is excluded",
-                context.home
-            ),
-            rule: DenialRule::Broad,
-            trigger: inspection.broad_trigger.clone(),
-        });
-    } else if inspection.denial.is_none() {
-        // Rex and local rules must not obscure a protected read in the same call.
-        inspection.denial = inspection
-            .session_kill_trigger
-            .take()
-            .map(|block| Reason {
-                effect: "end the whole Rex session that holds a block".into(),
-                rule: DenialRule::SessionKillByBlockId,
-                trigger: Some(block),
-            })
-            .or_else(|| {
-                inspection.workflow_trigger.take().map(|name| Reason {
-                    effect: "run a command excluded by a local workflow rule".into(),
-                    rule: DenialRule::Workflow,
-                    trigger: Some(name),
-                })
-            });
     }
 }
 

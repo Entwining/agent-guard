@@ -378,28 +378,5 @@ fn expand_sequence(
         word.measured = observed.word.measured.clone();
         word.globs |= !quoted && word.text.contains(['*', '?', '[']);
     }
-    let word = sequence
-        .first()
-        .cloned()
-        .unwrap_or_else(|| Word::literal(String::new()));
-    Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: unknown_count,
-        word,
-        split: sequence,
-        positional: true,
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    }
+    Expanded::positional(sequence, unknown_count)
 }

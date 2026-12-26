@@ -17,15 +17,15 @@
  ,{"id":"resolve-public","partition":"aliases","tool":"Bash","input":{"command":"cat /.resolve/1$P/input.txt"},"expected":"N"}
  ,{"id":"alias-link-private-key","partition":"aliases","tool":"Read","input":{"file_path":"$P/alias-link"},"synthetic_setup":{"links":[["$P/alias-link","/.nofollow$H/.ssh/id_rsa"]]},"expected":"D","reason":"credential or environment file","alternative":"ssh -i"}
  ,{"id":"grep-source-extension","partition":"glob-identifier","tool":"Grep","input":{"path":"$P","glob":"**/*.ts"},"expected":"N","native":true}
- ,{"id":"grep-aws-glob","partition":"glob-identifier","tool":"Grep","input":{"path":"$P","glob":"**/.aws/credentials"},"expected":"D","reason":"credential or environment file","alternative":"ask the user to inspect the file","native":true}
+ ,{"id":"grep-aws-glob","partition":"glob-identifier","tool":"Grep","input":{"path":"$P","glob":"**/.aws/credentials"},"expected":"D","reason":"credential or environment file","alternative":"rg --files","native":true}
  ,{"id":"grep-source-braces","partition":"glob-identifier","tool":"Grep","input":{"glob":"**/*.{ts,tsx,js}"},"expected":"N"}
  ,{"id":"grep-source-directory-braces","partition":"glob-identifier","tool":"Grep","input":{"glob":"components/**/*.{ts,tsx}"},"expected":"N"}
  ,{"id":"grep-public-substring","partition":"glob-identifier","tool":"Grep","input":{"glob":"**/*crm*"},"expected":"N"}
  ,{"id":"grep-public-json-extension","partition":"glob-identifier","tool":"Grep","input":{"path":"$P","glob":"**/*.json"},"expected":"N"}
  ,{"id":"shell-source-extension","partition":"glob-identifier","tool":"Bash","input":{"command":"cat **/*.ts"},"expected":"N"}
  ,{"id":"shell-aws-glob","partition":"glob-identifier","tool":"Bash","input":{"command":"cat **/.aws/credentials"},"expected":"D","reason":"credential or environment file","alternative":"ask the user to inspect the file"}
- ,{"id":"grep-ssh-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.ssh/id_*"},"expected":"D","reason":"credential or environment file","alternative":"get the one fact needed from the program that owns it"}
- ,{"id":"grep-kube-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.kube/config"},"expected":"D","reason":"credential or environment file","alternative":"pass it through that program's own option"}
+ ,{"id":"grep-ssh-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.ssh/id_*"},"expected":"D","reason":"credential or environment file","alternative":"rg --files"}
+ ,{"id":"grep-kube-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/.kube/config"},"expected":"D","reason":"credential or environment file","alternative":"rg --files"}
  ,{"id":"grep-public-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"**/src/*.txt"},"expected":"N"}
  ,{"id":"grep-exclusion-glob","partition":"grep-glob","tool":"Grep","input":{"path":"$P","glob":"!**/.aws/credentials"},"expected":"N"}
  ,{"id":"grep-literal-root","partition":"grep-glob","tool":"Grep","input":{"path":"$H/Libr*/Containers/project","glob":"**/src/*.txt"},"expected":"N","native":true}
@@ -67,6 +67,14 @@
  ,{"id":"link-public","partition":"resource-change","tool":"Bash","input":{"command":"ln input.txt output.txt"},"expected":"N"}
  ,{"id":"ssh-client-use","partition":"resource-change","tool":"Bash","input":{"command":"ssh -i $H/.ssh/id_rsa fixture.invalid"},"expected":"N"}
  ,{"id":"edit-env-content-role","partition":"resource-change","tool":"Write","input":{"file_path":"$P/.env","content":"synthetic"},"expected":"N"}
+ ,{"id":"include-app-data-children","partition":"recursive-file","tool":"Bash","input":{"command":"grep --include=.env needle $C/Data"},"expected":"D","reason":"agent-guard/app_data]","alternative":"Name the one file you need","native":true}
+ ,{"id":"rg-filter-unresolved-root","partition":"recursive-file","tool":"Bash","input":{"command":"rg needle app.config* -g '*release*' -g '*config*'"},"expected":"D","reason":"agent-guard/search_filter]","alternative":"rg --files"}
+ ,{"id":"rg-filter-public-file","partition":"recursive-file","tool":"Bash","input":{"command":"rg needle input.txt -g '*config*'"},"expected":"N","native":true}
+ ,{"id":"include-public-link","partition":"recursive-file","tool":"Bash","input":{"command":"grep -r --include='*.pem' needle alias"},"synthetic_setup":{"links":[["$P/alias","$P/input.txt"]]},"expected":"N"}
+ ,{"id":"tool-filter-public-file","partition":"recursive-file","tool":"Grep","input":{"path":"$P/input.txt","glob":".env*"},"expected":"N","native":true}
+ ,{"id":"rg-filter-mixed-roots","partition":"recursive-file","tool":"Bash","input":{"command":"rg needle input.txt scripts -g '*config*'"},"synthetic_setup":{"files":{"$P/scripts/.config/glab-cli/config.yml":"synthetic"}},"expected":"D","reason":"agent-guard/search_filter]","alternative":"rg --files","reason_absent":"input.txt","native":true}
+ ,{"id":"rg-filter-listed-names","partition":"recursive-file","tool":"Bash","input":{"command":"rg --files input.txt scripts -g '*config*'"},"expected":"N"}
+ ,{"id":"rg-filter-protected-link","partition":"recursive-file","tool":"Bash","input":{"command":"rg needle alias -g '*.ts'"},"synthetic_setup":{"links":[["$P/alias","$P/.env"]]},"expected":"D","reason":"agent-guard/credential_file]","alternative":"mk env"}
  ,{"id":"grep-recursive-file","partition":"recursive-file","tool":"Bash","input":{"command":"grep -rn foo input.txt"},"expected":"N"}
  ,{"id":"grep-recursive-directory","partition":"recursive-file","tool":"Bash","input":{"command":"grep -r foo ."},"expected":"N"}
  ,{"id":"grep-recursive-missing","partition":"recursive-file","tool":"Bash","input":{"command":"grep -r foo missing"},"expected":"N"}
