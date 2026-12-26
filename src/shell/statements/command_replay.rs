@@ -144,7 +144,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                         })
                     })
                 });
-            if candidates.iter().all(|candidate| !candidate.unknown) {
+            if candidates.iter().all(|candidate| candidate.cuts.is_empty()) {
                 for record in &mut self.output.script.commands[emitted..emitted_end] {
                     record.stdin = Stdin::Shell;
                 }
@@ -155,7 +155,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                 for candidate in &candidates {
                     if candidate.known {
                         let mut sources = vec![candidate.text.clone()];
-                        if candidate.unknown {
+                        if !candidate.cuts.is_empty() {
                             let mut previous = 0;
                             for cut in candidate.cuts.iter().copied().chain([candidate.text.len()])
                             {
@@ -168,7 +168,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                             }
                         }
                         for source in sources {
-                            if candidate.unknown {
+                            if !candidate.cuts.is_empty() {
                                 let parsed = self.parsed_source(&source)?;
                                 if parsed.original.is_none()
                                     || parsed.records.is_none()

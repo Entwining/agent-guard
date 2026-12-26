@@ -178,43 +178,6 @@ impl Binding {
         1
     }
 
-    fn go_option(
-        &mut self,
-        args: &[Word],
-        at: usize,
-        text: &str,
-        exact: bool,
-        grammar: &Grammar,
-    ) -> usize {
-        let spelled = text
-            .strip_prefix('-')
-            .filter(|name| name.starts_with('-'))
-            .unwrap_or(text);
-        let (name, glued) = match spelled.split_once('=') {
-            Some((name, _)) => (name, Some(text.len() - spelled.len() + name.len() + 1)),
-            None => (spelled, None),
-        };
-        if !exact && glued.is_none() {
-            self.unproven.get_or_insert(at);
-        } else if let Some((name, effect)) = find(grammar.values, name) {
-            return match glued {
-                Some(prefix) => {
-                    self.bind(name, effect, at, prefix);
-                    1
-                }
-                None => self.next(args, at, name, effect),
-            };
-        } else if let Some((name, effect)) = find(grammar.attached, name) {
-            match glued {
-                Some(prefix) => self.bind(name, effect, at, prefix),
-                None => self.flags.push(name.to_owned()),
-            }
-        } else {
-            self.unknown(at, grammar);
-        }
-        1
-    }
-
     /// Binds the option at `at` when the parser reads that word as one, and
     /// returns how many words it spans; `None` leaves the word an operand.
     /// The caller handles `--`.
@@ -229,12 +192,11 @@ impl Binding {
             return None;
         }
         self.options.push(at);
-        match grammar.syntax {
-            Syntax::Words => return Some(self.words_option(args, at, exact, grammar)),
-            Syntax::Go => return Some(self.go_option(args, at, text, exact.is_some(), grammar)),
-            _ => {}
+        if grammar.syntax == Syntax::Words {
+            return Some(self.words_option(args, at, exact, grammar));
         }
-        if text.starts_with("--") {
+        let go = grammar.syntax == Syntax::Go;
+        if go || text.starts_with("--") {
             let (spelled, glued) = match text.split_once('=') {
                 Some((spelled, _)) => (spelled, Some(spelled.len() + 1)),
                 None => (text, None),
@@ -242,7 +204,13 @@ impl Binding {
             // A partial grammar omits the program's flags, so only a value
             // glued with `=`, which no flag accepts, proves that an
             // abbreviation names a listed option.
-            let name = if grammar.complete || glued.is_some() {
+            let name = if go {
+                // Go accepts either dash count. Keep the original offset for the value.
+                spelled
+                    .strip_prefix('-')
+                    .filter(|s| s.starts_with('-'))
+                    .unwrap_or(spelled)
+            } else if grammar.complete || glued.is_some() {
                 long_name(grammar, spelled)
             } else {
                 spelled
@@ -263,7 +231,7 @@ impl Binding {
                     Some(prefix) => self.bind(name, effect, at, prefix),
                     None => self.flags.push(name.to_owned()),
                 }
-            } else if glued.is_none() && named(grammar.flags, name) {
+            } else if !go && glued.is_none() && named(grammar.flags, name) {
                 self.flags.push(name.to_owned());
             } else {
                 self.unknown(at, grammar);

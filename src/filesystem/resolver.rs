@@ -108,15 +108,15 @@ impl<'a> Resolver<'a> {
         if target.glob || target.expands || target.runtime_unknown {
             return Ok(true);
         }
-        let kind = checked_stat(
-            &target.path,
-            self.home,
-            resolved_home,
-            probe,
-            &mut self.lexical,
-        )?
-        .map(|metadata| metadata.kind);
-        Ok(matches!(kind, None | Some(FileKind::Directory)))
+        super::ssh::check_stat_path(&target.path, self.home, resolved_home, &mut self.lexical)?;
+        match probe.stat(Path::new(&target.path)) {
+            Ok(info) => Ok(info.is_none_or(|metadata| metadata.kind == FileKind::Directory)),
+            // An overlong operand cannot establish that a root is a file.
+            Err(error) if error.raw_os_error() == Some(nix::libc::ENAMETOOLONG) => Ok(true),
+            Err(_) => Err(CheckError {
+                kind: crate::CheckErrorKind::ProbeFault,
+            }),
+        }
     }
 
     pub(crate) fn credential(

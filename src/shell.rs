@@ -291,6 +291,7 @@ struct Frontend<'a> {
     host: crate::record::HostFacts<'a>,
 }
 
+#[derive(Default)]
 struct Expanded {
     named_tildes: std::collections::BTreeSet<String>,
     modifiers: bool,
@@ -316,6 +317,26 @@ struct Expanded {
     /// a name with a value sure to be nonempty was read, so the expansion
     /// also has the reading that keeps the parameter's value.
     uncertain_decisions: bool,
+}
+
+impl Expanded {
+    fn single(word: Word) -> Self {
+        Self {
+            split: vec![word.clone()],
+            word,
+            ..Self::default()
+        }
+    }
+
+    fn positional(split: Vec<Word>, unknown_splitting: bool) -> Self {
+        Self {
+            word: split.first().cloned().unwrap_or_default(),
+            split,
+            positional: true,
+            unknown_splitting,
+            ..Self::default()
+        }
+    }
 }
 
 mod candidates;

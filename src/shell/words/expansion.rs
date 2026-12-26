@@ -16,7 +16,7 @@ pub(in crate::shell) fn expand(
     context: &ExpansionContext<'_>,
 ) -> Result<Expanded, CheckError> {
     if matches!(syntax, crate::shell::WordSyntax::Literal) {
-        return Ok(literal_word(raw));
+        return Ok(Expanded::single(Word::literal(raw.to_owned())));
     }
     let heredoc = matches!(syntax, crate::shell::WordSyntax::Heredoc);
     let arithmetic = matches!(syntax, crate::shell::WordSyntax::Arithmetic);
@@ -26,26 +26,7 @@ pub(in crate::shell) fn expand(
     } else {
         brace_text(raw)?
     };
-    let mut out = Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        word: Word::literal(String::new()),
-        split: Vec::new(),
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    };
+    let mut out = Expanded::default();
     out.word.raw = raw.to_owned();
     out.word.globs = braces;
     let mut splitting = false;
@@ -131,30 +112,6 @@ fn original_regions(
         region.range = original.range;
     }
     Ok(())
-}
-
-fn literal_word(raw: &str) -> Expanded {
-    let word = Word::literal(raw.to_owned());
-    Expanded {
-        named_tildes: std::collections::BTreeSet::new(),
-        modifiers: false,
-        unset_parameters: std::collections::BTreeSet::new(),
-        empty_parameters: std::collections::BTreeSet::new(),
-        unknown_splitting: false,
-        positional: false,
-        split: vec![word.clone()],
-        word,
-        nested: Vec::new(),
-        arithmetic: Vec::new(),
-        references: Vec::new(),
-        assignments: Vec::new(),
-        conditional_assignments: Vec::new(),
-        tilde: false,
-        parameters: Vec::new(),
-        unsupported: false,
-        lexical_ranges: Vec::new(),
-        uncertain_decisions: false,
-    }
 }
 
 fn split_fields(out: &mut Expanded, context: &ExpansionContext<'_>, splitting: bool) -> Vec<Word> {

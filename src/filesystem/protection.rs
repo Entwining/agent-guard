@@ -12,14 +12,7 @@ pub fn lexical_literal(path: &str, home: &str) -> Option<Protection> {
 
 pub fn appdata_fragment(path: &str) -> bool {
     let path = super::fold(path);
-    [
-        "containers",
-        "group containers",
-        "mobile documents",
-        "cloudstorage",
-    ]
-    .iter()
-    .any(|tree| {
+    lexical_state::APP_DATA_TREES.iter().any(|tree| {
         let root = format!("/library/{tree}");
         path.ends_with(&root) || path.contains(&format!("{root}/"))
     })
@@ -33,12 +26,7 @@ pub(crate) fn appdata_reason(
     patterned: bool,
 ) -> Result<bool, crate::CheckError> {
     let library = super::fold(&format!("{home}/Library/"));
-    let trees = [
-        "containers",
-        "group containers",
-        "mobile documents",
-        "cloudstorage",
-    ];
+    let trees = lexical_state::APP_DATA_TREES;
     Ok(glob::alternatives(path, patterned)?
         .iter()
         .any(|candidate| {

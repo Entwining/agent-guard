@@ -17,8 +17,8 @@ mod ssh;
 mod stores;
 
 pub(crate) use glob::{
-    escape_literal as literal_glob_root, filter_bounds, grep_pattern, name_bounds,
-    parameter_pattern_matches, search_glob, shell_pattern,
+    escape_literal as literal_glob_root, filter_bounds, name_bounds, parameter_pattern_matches,
+    search_glob, shell_pattern,
 };
 pub use links::FirmlinkTable;
 pub use probe::DiskProbe;

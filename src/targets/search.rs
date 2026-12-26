@@ -10,8 +10,8 @@ pub(super) fn infer_search(
 ) {
     let (mut operands, glob_words, hidden, names, recursive) =
         search_arguments(program, args, cwd, host, effects);
-    let (globs_enter_hidden, filters) = glob_filters(program, hidden, &glob_words);
-    let reaches_hidden = program == "grep" || hidden || globs_enter_hidden;
+    let unrestricted = program == "grep" || hidden;
+    let filters = Filters::new(glob_words);
     let pathless = operands.is_empty()
         && !(program == "rg" && searches_input(command))
         && (program != "grep" || hidden);
@@ -29,8 +29,15 @@ pub(super) fn infer_search(
         Walk::None
     };
     let bounds = (walk != Walk::None && !names)
-        .then(|| glob_bounds(&glob_words))
+        .then(|| filters.bounds())
         .flatten();
+    let enters_hidden = filters.enters_hidden();
+    let directories: std::rc::Rc<[String]> = if unrestricted || names {
+        Default::default()
+    } else {
+        filters.directories().collect()
+    };
+    let globs: std::rc::Rc<[String]> = filters.selecting().map(str::to_owned).collect();
     for root in operands {
         let mut target = Target::from_word(
             &root,
@@ -48,26 +55,17 @@ pub(super) fn infer_search(
         // names a glob enters; without them, a glob such as `*` enters any.
         target.walk_hidden = walk == Walk::Hidden
             || !matches!(program, "rg" | "ag")
-            || bounds.is_none() && globs_enter_hidden;
-        if walk == Walk::Hidden {
-            target.narrowed = bounds
-                .as_ref()
-                .map(|names| narrowed_reads(&root, names, cwd, host));
+            || bounds.is_none() && enters_hidden;
+        if !names {
+            target.selection.globs = globs.clone();
+            target.selection.directories = directories.clone();
+            target.selection.hidden = unrestricted || enters_hidden;
+            if walk == Walk::Hidden {
+                target.selection.names = bounds.clone().unwrap_or_default();
+            }
         }
         target.bounds.clone_from(&bounds);
         effects.targets.push(target);
-        if !names {
-            for glob in &filters {
-                effects.targets.push(filter_target(
-                    &root,
-                    glob,
-                    Via::Filter,
-                    reaches_hidden,
-                    cwd,
-                    host,
-                ));
-            }
-        }
     }
 }
 
@@ -86,84 +84,66 @@ pub(super) fn rg_listing(
     if roots.is_empty() {
         roots.push(Word::literal(cwd.to_owned()));
     }
-    let (globs_enter_hidden, _) = glob_filters("rg", hidden, &globs);
-    Some((roots, hidden || globs_enter_hidden, glob_bounds(&globs)))
+    let filters = Filters::new(globs);
+    Some((roots, hidden || filters.enters_hidden(), filters.bounds()))
 }
 
-/// Grep and ripgrep read only files that match some positive filter, so the
-/// filters bound a walk when every one of them bounds the basename. A glob
-/// the shell fills in at run time selects unknown names, and grep matches a
-/// `..` glob against the operand's path.
-fn glob_bounds(globs: &[Word]) -> Option<Vec<String>> {
-    let positive: Vec<_> = globs.iter().filter(|glob| !negated(glob)).collect();
-    positive
-        .iter()
-        .all(|glob| !glob.expands && !glob.runtime_unknown)
-        .then(|| crate::filesystem::filter_bounds(positive.iter().map(|glob| glob.text.as_str())))
-        .flatten()
+struct Filters {
+    positive: Vec<Word>,
+    unknown: bool,
 }
 
-/// The globs that select files below a search root, with each file one glob
-/// selects repeated below the hidden directories another glob enters, and
-/// whether any glob enters a hidden name.
-fn glob_filters(program: &str, hidden: bool, glob_words: &[Word]) -> (bool, Vec<String>) {
-    // A negated glob only excludes, and globs match paths relative to the
-    // search root, which never contain `..`; neither selects a file.
-    let selecting: Vec<_> = glob_words
-        .iter()
-        .filter(|glob| !negated(glob) && !glob.split('/').any(|part| part == ".."))
-        .map(|glob| &glob.text)
-        .collect();
-    // A selecting glob the shell fills in at run time may enter any name.
-    let unknown = glob_words
-        .iter()
-        .any(|glob| !negated(glob) && (glob.expands || glob.runtime_unknown));
-    // ripgrep skips a hidden entry unless `--hidden` is given or a positive
-    // glob matches that entry, so hidden names are reachable only when some
-    // glob's last component can match a dot name.
-    let entering: Vec<_> = selecting
-        .iter()
-        .filter(|glob| {
-            glob.rsplit('/')
-                .next()
-                .is_some_and(|last| last.starts_with(['.', '*', '?', '[', '{']))
-        })
-        .collect();
-    let mut filters: Vec<_> = selecting.iter().map(|glob| (*glob).clone()).collect();
-    if program != "grep" && !hidden {
-        // A file that one glob selects is searched below a hidden directory
-        // that another glob enters, as `.aws` does for `credentials`. The
-        // entered directories are the dot names the last component matches,
-        // so `*` enters `.*` and `?aws` enters `.aws`; spelling them that way
-        // identifies the hidden directory a credential needs.
-        for directory in &entering {
-            let (parent, last) = directory
-                .rsplit_once('/')
-                .map_or(("**", directory.as_str()), |(parent, last)| (parent, last));
-            let last = if let Some(rest) = last.strip_prefix('?') {
-                format!(".{rest}")
-            } else if last.starts_with('*') {
-                format!(".*{}", last.trim_start_matches('*'))
-            } else {
-                last.to_owned()
-            };
-            let directory = format!("{parent}/{last}");
-            for glob in &selecting {
-                let name = glob.rsplit('/').next().unwrap_or(glob);
-                // A name matching every file reaches what its own glob does,
-                // and hidden files below a public root are not checked.
-                if !name.trim_matches('*').is_empty() {
-                    filters.push(format!("{directory}/**/{name}"));
-                }
-            }
+impl Filters {
+    fn new(mut globs: Vec<Word>) -> Self {
+        globs.retain(|glob| !glob.known_prefix().starts_with('!'));
+        let unknown = globs
+            .iter()
+            .any(|glob| glob.expands || glob.runtime_unknown);
+        Self {
+            positive: globs,
+            unknown,
         }
     }
-    (unknown || !entering.is_empty(), filters)
-}
 
-/// Whether the shell fixes the `!` that makes a glob exclude.
-fn negated(glob: &Word) -> bool {
-    glob.known_prefix().starts_with('!')
+    // grep can match '..' against an operand, but a relative descendant
+    // selected below a root never contains that component.
+    fn bounds(&self) -> Option<Vec<String>> {
+        if self.unknown {
+            return None;
+        }
+        crate::filesystem::filter_bounds(self.positive.iter().map(Word::as_str))
+    }
+
+    fn selecting(&self) -> impl Iterator<Item = &str> {
+        self.positive
+            .iter()
+            .map(Word::as_str)
+            .filter(|glob| !glob.split('/').any(|part| part == ".."))
+    }
+
+    fn hidden(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.selecting()
+            .map(|glob| glob.rsplit_once('/').unwrap_or(("**", glob)))
+            .filter(|(_, last)| last.starts_with(['.', '*', '?', '[', '{']))
+    }
+
+    fn enters_hidden(&self) -> bool {
+        self.unknown || self.hidden().next().is_some()
+    }
+
+    // One glob can enter a hidden directory and another select its files.
+    // Spell the leading dot explicitly so '?aws' reaches '.aws'.
+    fn directories(&self) -> impl Iterator<Item = String> {
+        self.hidden().map(|(parent, last)| {
+            if let Some(rest) = last.strip_prefix('?') {
+                format!("{parent}/.{rest}")
+            } else if last.starts_with('*') {
+                format!("{parent}/.*{}", last.trim_start_matches('*'))
+            } else {
+                format!("{parent}/{last}")
+            }
+        })
+    }
 }
 
 /// Whether ripgrep without a path searches standard input, which it does when

@@ -31,3 +31,26 @@ fn disk_readlink_errno_partitions_match_go() {
     // A direct readlink returns the link bytes; traversing a cyclic parent fails.
     assert!(probe.read_link(&a.join("child")).is_err());
 }
+
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "uses Darwin's overlong path handling"
+)]
+fn overlong_search_roots_still_check_filters() {
+    let fixture = support::Fixture::new();
+    let context = fixture.context(&serde_json::json!({"consumer":"codex", "cwd":"$P"}));
+    for (glob, expected) in [("*.ts", "N"), (".env", "D")] {
+        let command = format!("rg -g '{glob}' foo {}", "x".repeat(1024));
+        let bytes = serde_json::to_vec(
+            &serde_json::json!({"tool_name":"Bash","tool_input":{"command":command}}),
+        )
+        .unwrap();
+        let result = agent_guard_rust::evaluate(agent_guard_rust::Event {
+            bytes: &bytes,
+            context: &context,
+            probe: &mut DiskProbe,
+        });
+        assert_eq!(support::class(&result), expected, "{result:?}");
+    }
+}

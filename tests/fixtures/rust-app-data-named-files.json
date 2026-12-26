@@ -6,6 +6,7 @@
 {"id":"jq-named-file","partition":"reader","input":{"command":"jq . $C/data.json"},"expected":"N"},
 {"id":"plutil-named-file","partition":"reader","input":{"command":"plutil -p $C/prefs.plist"},"expected":"UC"},
 {"id":"tee-named-file","partition":"reader","input":{"command":"echo done | tee $C/out.txt"},"expected":"N"},
+{"id":"computed-container-id","partition":"walk","input":{"command":"id=$(plutil -extract CFBundleIdentifier raw -o - Info.plist); test -f $H/Library/Containers/$id/Data/Library/Preferences/$id.plist"},"expected":"D","wire_text":["agent-guard/app_data]","separate call"]},
 {"id":"ls-named-path","partition":"walk","input":{"command":"ls $C/data.txt"},"expected":"D","wire_text":["[policy:agent-guard/app_data]","`cat <file>`, `grep <pattern> <file>`","`ls -ld <path>`","`ls` without `-d` and `rg` are refused even on one file","`ls -d ~/Library/Containers/<bundle-id>`"]},
 {"id":"rg-named-path","partition":"walk","input":{"command":"rg foo $C/data.txt"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},
 {"id":"diff-named-path","partition":"walk","input":{"command":"diff $C/data.txt data.txt"},"expected":"D","wire_text":"[policy:agent-guard/app_data]"},

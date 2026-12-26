@@ -2,12 +2,13 @@
 
 mod config;
 mod gaps;
+mod selection;
 pub mod stream;
 
 pub use config::{ConfigDir, ConfigVariable, HostFacts};
 pub use gaps::{Gap, nonempty_text, union_gaps};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct Word {
     pub text: String,
     pub raw: String,
@@ -51,22 +52,7 @@ impl Word {
             raw: text.clone(),
             value: text.clone(),
             text,
-            expands: false,
-            runtime_unknown: false,
-            globs: false,
-            shell_matches: false,
-            binding_candidates: std::collections::BTreeMap::new(),
-            cardinality_unknown: false,
-            field_count_unknown: false,
-            fixed_position: false,
-            vars: Vec::new(),
-            measured: Vec::new(),
-            role: Role::Arg,
-            pwd: false,
-            cwd_ranges: Vec::new(),
-            quoted_ranges: Vec::new(),
-            gaps: Vec::new(),
-            stream: None,
+            ..Self::default()
         }
     }
 
@@ -100,34 +86,15 @@ impl Word {
     /// Text derived from this word without a certified transformation:
     /// exact words stay exact, and any unknown run makes all of it unknown.
     pub fn with_text(&self, text: String) -> Self {
-        let quoted_ranges = if let Some(start) = self.text.len().checked_sub(text.len())
-            && self.text.ends_with(&text)
-        {
-            self.quoted_ranges
-                .iter()
-                .filter_map(|range| {
-                    let left = range.start.max(start);
-                    let right = range.end.min(self.text.len());
-                    (left < right).then(|| left - start..right - start)
-                })
-                .collect()
-        } else if text.ends_with(&self.text) {
-            let start = text.len() - self.text.len();
-            self.quoted_ranges
-                .iter()
-                .map(|range| range.start + start..range.end + start)
-                .collect()
-        } else if !self.text.is_empty()
-            && let Some(start) = text.find(&self.text)
-            && text[start + self.text.len()..].find(&self.text).is_none()
-        {
-            self.quoted_ranges
-                .iter()
-                .map(|range| range.start + start..range.end + start)
-                .collect()
-        } else if let Some(start) = self.text.find(&text)
-            && self.text[start + text.len()..].find(&text).is_none()
-        {
+        // Prefer a suffix even when it also occurs earlier. Elsewhere only a
+        // unique occurrence tells us which bytes kept their quoting.
+        let locate = |outer: &str, inner: &str| {
+            outer.strip_suffix(inner).map(str::len).or_else(|| {
+                let (before, after) = outer.split_once(inner)?;
+                (!after.contains(inner)).then_some(before.len())
+            })
+        };
+        let quoted_ranges = if let Some(start) = locate(&self.text, &text) {
             self.quoted_ranges
                 .iter()
                 .filter_map(|range| {
@@ -135,6 +102,11 @@ impl Word {
                     let right = range.end.min(start + text.len());
                     (left < right).then(|| left - start..right - start)
                 })
+                .collect()
+        } else if let Some(start) = locate(&text, &self.text) {
+            self.quoted_ranges
+                .iter()
+                .map(|range| range.start + start..range.end + start)
                 .collect()
         } else {
             Vec::new()
@@ -157,6 +129,20 @@ impl Word {
             ..self.clone()
         }
     }
+    pub(crate) fn prefix_assignment(&mut self, name: &str) {
+        self.text = format!("{name}={}", self.text);
+        for range in self
+            .cwd_ranges
+            .iter_mut()
+            .chain(&mut self.quoted_ranges)
+            .chain(self.gaps.iter_mut().map(|gap| &mut gap.range))
+        {
+            range.start += name.len() + 1;
+            range.end += name.len() + 1;
+        }
+        self.value = self.text.clone();
+    }
+
     pub(crate) fn reproject_cwd(&mut self, cwd: &str) {
         let old_ranges = self.cwd_ranges.clone();
         let project = |at: usize| {
@@ -209,8 +195,9 @@ impl PartialEq<str> for Word {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Role {
+    #[default]
     Arg,
     Assign,
     Precommand,
@@ -439,8 +426,9 @@ pub enum Effect {
     Enter,
     Use,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Walk {
+    #[default]
     None,
     Visible,
     Hidden,
@@ -490,11 +478,7 @@ pub struct Target {
     /// For a walk, the basename patterns that bound every file it reads, or
     /// removes when it `removes`; `None` when it reaches any name.
     pub bounds: Option<Vec<String>>,
-    /// For a hidden walk, the reads checked for it, one for each name it was
-    /// narrowed to; `None` when no name narrows it, so no read is checked. A
-    /// consumer that walks below those names keeps these reads although its
-    /// `bounds` are cleared.
-    pub narrowed: Option<Vec<Target>>,
+    pub(crate) selection: selection::Selection,
 }
 
 impl Target {
@@ -513,10 +497,11 @@ impl Target {
         effect: Effect,
         walk: Walk,
     ) -> Self {
-        let input = if matches!(
+        let quoted = matches!(
             crate::shell::lexer::initial_quote(&word.raw),
             crate::shell::lexer::Quote::Single | crate::shell::lexer::Quote::Double
-        ) {
+        );
+        let input = if quoted {
             word.text.clone()
         } else {
             crate::filesystem::expand_home(&word.text, host.home, host.user)
@@ -532,10 +517,7 @@ impl Target {
                 let value =
                     word.with_text(crate::filesystem::strip_file_url(&word.text).to_owned());
                 let pattern = crate::filesystem::shell_pattern(&value.text, &value.quoted_ranges);
-                let pattern = if matches!(
-                    crate::shell::lexer::initial_quote(&word.raw),
-                    crate::shell::lexer::Quote::Single | crate::shell::lexer::Quote::Double
-                ) {
+                let pattern = if quoted {
                     pattern
                 } else {
                     crate::filesystem::expand_home(
@@ -578,7 +560,7 @@ impl Target {
             relocation_destination: None,
             entry_destination: None,
             bounds: None,
-            narrowed: None,
+            selection: selection::Selection::default(),
         }
     }
 }

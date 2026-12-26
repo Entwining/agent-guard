@@ -26,17 +26,7 @@ impl<'a, 'b> Evaluator<'a, 'b> {
                     depth,
                 )? {
                     let mut word = expanded.word;
-                    word.text = format!("{name}={}", word.text);
-                    for range in word
-                        .cwd_ranges
-                        .iter_mut()
-                        .chain(&mut word.quoted_ranges)
-                        .chain(word.gaps.iter_mut().map(|gap| &mut gap.range))
-                    {
-                        range.start += name.len() + 1;
-                        range.end += name.len() + 1;
-                    }
-                    word.value = word.text.clone();
+                    word.prefix_assignment(name);
                     word.raw = raw.raw.clone();
                     choices.push(vec![word]);
                 }

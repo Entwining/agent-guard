@@ -175,19 +175,23 @@ pub(super) fn place_items(argv: &mut Vec<Word>, from: usize, handoff: &Handoff) 
     true
 }
 
-/// Whether a command whose `args` hold `{}` where it receives each name a
-/// walk prints reads the file it names: it reads `{}`, places the name into
-/// shell code it runs, or runs code that picks its own reads.
+/// A walk can supply a read through a filter or shell code as well as a path.
+/// The consumer probe uses `{}` wherever a name would go.
 pub(super) fn reads_names(args: &[Word], result: &Effects) -> bool {
     result.gaps.contains(&CoverageGap::InterpreterChosenRead)
         || result.code.iter().any(|code| code.contains("{}"))
         || args
             .iter()
             .any(|word| word.role == Role::ObservedShellCode && word.contains("{}"))
-        || result
-            .targets
-            .iter()
-            .any(|target| target.effect == Effect::Read && target.unresolved.contains("{}"))
+        || result.targets.iter().any(|target| {
+            target.effect == Effect::Read
+                && (target.unresolved.contains("{}")
+                    || target
+                        .selection
+                        .globs
+                        .iter()
+                        .any(|glob| glob.contains("{}")))
+        })
 }
 
 /// Narrowed walks whose names a consumer reads as it reads its own operands:
@@ -205,9 +209,7 @@ pub(super) fn handed(mut walks: Vec<Target>, consumer: &[Target], files: bool) -
         if walk != Walk::None {
             target.bounds = None;
         }
-        for read in target.narrowed.iter_mut().flatten() {
-            read.walk = walk;
-        }
+        target.selection.consumer = walk;
     }
     walks
 }
@@ -271,20 +273,15 @@ fn handed_roots(
     hidden: bool,
     names: Option<&[String]>,
 ) -> Vec<Target> {
-    // Narrowed reads find their names in any hidden directory, which a walk
-    // that shows no hidden name does not enter.
-    if let Some(names) = names.filter(|_| hidden) {
-        return roots
-            .iter()
-            .map(|root| narrowed_walk(root, names, cwd, host))
-            .collect();
-    }
     let walk = if hidden { Walk::Hidden } else { Walk::Visible };
     roots
         .iter()
         .map(|root| {
             let mut target = Target::from_word(root, cwd, host, Effect::Read, walk);
             target.bounds = names.map(<[String]>::to_vec);
+            if hidden {
+                target.selection.names = names.unwrap_or_default().to_vec();
+            }
             target
         })
         .collect()

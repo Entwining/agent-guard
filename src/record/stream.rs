@@ -74,7 +74,7 @@ impl Flow {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Hash)]
 enum Node {
     Bytes(String, Guard),
     Unknown,
@@ -83,33 +83,12 @@ enum Node {
     Filter(Flow, Guard, bool),
 }
 
-impl Node {
-    fn fingerprint(&self) -> u64 {
-        let mut hash = std::collections::hash_map::DefaultHasher::new();
-        std::mem::discriminant(self).hash(&mut hash);
-        match self {
-            Self::Bytes(text, guard) => {
-                text.hash(&mut hash);
-                guard.hash(&mut hash);
-            }
-            Self::Unknown => {}
-            Self::Sequence(parts) | Self::Choice(parts) => parts.hash(&mut hash),
-            Self::Filter(flow, guard, exclude) => {
-                flow.hash(&mut hash);
-                guard.hash(&mut hash);
-                exclude.hash(&mut hash);
-            }
-        }
-        hash.finish()
-    }
-}
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Candidate {
     pub text: String,
-    pub unknown: bool,
     pub known: bool,
     pub guard: Guard,
+    /// Each offset marks unknown bytes between known pieces, including at either end.
     pub cuts: Vec<usize>,
 }
 
@@ -217,8 +196,10 @@ impl Builder {
         {
             self.nodes += 1;
         }
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        node.hash(&mut hash);
         Flow {
-            fingerprint: node.fingerprint(),
+            fingerprint: hash.finish(),
             node: Some(Rc::new(node)),
         }
     }
@@ -266,11 +247,8 @@ impl Builder {
         check_deadline(self.deadline)?;
         let Some(node) = &flow.node else {
             return Ok(vec![Candidate {
-                text: String::new(),
-                unknown: false,
                 known: true,
-                guard: Guard::new(),
-                cuts: Vec::new(),
+                ..Candidate::default()
             }]);
         };
         #[cfg(test)]
@@ -284,17 +262,13 @@ impl Builder {
         let values: Result<Vec<Candidate>, CheckError> = match node.as_ref() {
             Node::Bytes(text, guard) => Ok(vec![Candidate {
                 text: text.clone(),
-                unknown: false,
                 known: !text.is_empty(),
                 guard: guard.clone(),
                 cuts: Vec::new(),
             }]),
             Node::Unknown => Ok(vec![Candidate {
-                text: String::new(),
-                unknown: true,
-                known: false,
-                guard: Guard::new(),
                 cuts: vec![0],
+                ..Candidate::default()
             }]),
             Node::Choice(parts) => {
                 let mut values = Vec::new();
@@ -329,13 +303,7 @@ impl Builder {
     }
 
     fn sequence_candidates(&mut self, parts: &[Flow]) -> Result<Vec<Candidate>, CheckError> {
-        let mut values = vec![Candidate {
-            text: String::new(),
-            unknown: false,
-            known: false,
-            guard: Guard::new(),
-            cuts: Vec::new(),
-        }];
+        let mut values = vec![Candidate::default()];
         for part in parts {
             let right = self.candidates(part)?;
             let mut next = Vec::new();
@@ -366,7 +334,6 @@ impl Builder {
                             &mut next,
                             Candidate {
                                 text: format!("{}{}", left.text, right.text),
-                                unknown: left.unknown || right.unknown,
                                 known: left.known || right.known,
                                 guard,
                                 cuts,
@@ -381,13 +348,7 @@ impl Builder {
     }
 
     fn insert(&mut self, values: &mut Vec<Candidate>, value: Candidate) {
-        if values.iter().any(|prior| {
-            prior.text == value.text
-                && prior.unknown == value.unknown
-                && prior.known == value.known
-                && prior.guard == value.guard
-                && prior.cuts == value.cuts
-        }) {
+        if values.contains(&value) {
             return;
         }
         // This is the same finite candidate boundary as shell value expansion.
@@ -404,22 +365,16 @@ impl Builder {
             let mut sequence = Vec::new();
             let mut previous = 0;
             sequence.push(self.bytes(String::new(), value.guard.clone()));
-            let mut boundaries = value.cuts.clone();
-            if boundaries.last() != Some(&value.text.len()) {
-                boundaries.push(value.text.len());
-            }
-            for cut in boundaries {
+            for cut in value.cuts {
                 if cut > previous {
                     sequence
                         .push(self.bytes(value.text[previous..cut].into(), value.guard.clone()));
                 }
-                if cut != value.text.len() || value.cuts.contains(&cut) {
-                    sequence.push(self.unknown());
-                }
+                sequence.push(self.unknown());
                 previous = cut;
             }
-            if value.unknown && value.cuts.is_empty() {
-                sequence.push(self.unknown());
+            if previous < value.text.len() {
+                sequence.push(self.bytes(value.text[previous..].into(), value.guard));
             }
             parts.push(self.sequence(sequence));
         }
