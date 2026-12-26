@@ -190,6 +190,38 @@ pub(super) fn xargs_commands(command: &Command, items: &[String]) -> Vec<InputSo
         .collect()
 }
 
+// Rex can run the argv that jq puts in its JSON input. Inspect a literal
+// shell invocation in a fresh scope, keeping the other operands as reads.
+pub(super) fn rex_shell(producer: &mut Command, consumer: &Command) -> Option<InputSource> {
+    use crate::targets::{ShellSource, filter, shell_invocation};
+    if name(producer) != Some("jq")
+        || name(consumer) != Some("rex")
+        || !producer.exact_argv()
+        || !consumer
+            .argv
+            .iter()
+            .any(|w| w.contains("rex.exec.session(rex.args.argv"))
+    {
+        return None;
+    }
+    let args = &mut producer.argv[producer.program? + 1..];
+    let (start, cwd) = filter("jq", args, false).1?;
+    let cwd = args[cwd].exact()?.to_owned();
+    let (program, options) = args[start..].split_first_mut()?;
+    let shell = program.exact()?.rsplit('/').next()?;
+    let invocation = shell_invocation(shell, options).filter(|invocation| invocation.posix)?;
+    let ShellSource::Code(Some(index)) = invocation.source else {
+        return None;
+    };
+    let source = options[index].exact()?.to_owned();
+    options[index].role = crate::record::Role::ObservedShellCode;
+    Some(InputSource {
+        source,
+        cwd,
+        in_tool_shell: false,
+    })
+}
+
 pub(super) fn xargs_replacements(left: &[Command], right: &[Command]) -> Vec<InputSource> {
     let Some((first, first_index)) = producer(left) else {
         return Vec::new();

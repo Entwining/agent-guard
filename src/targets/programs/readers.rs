@@ -54,10 +54,17 @@ pub(super) fn files(
     }
 }
 
-pub(super) fn filter(program: &str, args: &[Word]) -> Vec<usize> {
+/// The words the filter owns and the offsets of a forwarded argv and cwd.
+pub(crate) fn filter(
+    program: &str,
+    args: &[Word],
+    shown: bool,
+) -> (Vec<usize>, Option<(usize, usize)>) {
     // The command-line filter is data.
     let mut claimed: Vec<usize> = Vec::new();
     let mut positional = Vec::new();
+    let mut data_from = None;
+    let mut cwd = None;
     let mut options = true;
     let mut index = 0;
     while let Some(word) = args.get(index) {
@@ -70,7 +77,7 @@ pub(super) fn filter(program: &str, args: &[Word]) -> Vec<usize> {
             // Runtime text could be an option that consumes later words or,
             // like `-f`, makes the first operand a file.
             claimed.retain(|&index| args[index].fixed_position);
-            return claimed;
+            return (claimed, None);
         };
         if !options || !arg.starts_with('-') {
             positional.push((index - 1, word));
@@ -80,17 +87,27 @@ pub(super) fn filter(program: &str, args: &[Word]) -> Vec<usize> {
             options = false;
             continue;
         }
+        if program == "jq" && matches!(arg, "--args" | "--jsonargs") {
+            data_from.get_or_insert(index);
+            continue;
+        }
         // -f, alone or in a short-option group, and --run-tests make the
         // first operand a file to read rather than the filter.
         if ["--from-file", "--run-tests"].contains(&arg)
             || !arg.starts_with("--") && !arg.starts_with("-L") && arg.contains('f')
         {
-            return Vec::new();
+            return (Vec::new(), None);
         }
         // An option value is never the filter; the files named by
         // --slurpfile, --rawfile and -L stay readable operands.
         let (values, data) = match (program, arg) {
-            ("jq", "--arg" | "--argjson") => (2, 2),
+            ("jq", "--arg") => {
+                if args.get(index).and_then(Word::exact) == Some("cwd") {
+                    cwd = Some(index + 1);
+                }
+                (2, 2)
+            }
+            ("jq", "--argjson") => (2, 2),
             ("jq", "--slurpfile" | "--rawfile") => (2, 1),
             ("jq", "--indent") => (1, 1),
             ("jq", "-L" | "--library-path") => (1, 0),
@@ -113,8 +130,21 @@ pub(super) fn filter(program: &str, args: &[Word]) -> Vec<usize> {
     if let Some((index, _)) = filter {
         claimed.push(index);
     }
+    let argv = data_from.and_then(|start| {
+        let (at, expression) = filter?;
+        (at < start
+            && args[start - 1] == "--args"
+            && args.get(start)?.exact()? == "--"
+            && expression.exact()?.contains("$ARGS.positional"))
+        .then_some((start + 1, cwd?))
+    });
+    // A consumer can turn the data back into reads. Only exempt values
+    // shown to the caller or code the shell evaluator already inspected.
+    claimed.extend(operands.filter_map(|(index, word)| {
+        (index >= data_from? && (shown || word.role == Role::ObservedShellCode)).then_some(index)
+    }));
     claimed.retain(|&index| args[index].fixed_position);
-    claimed
+    (claimed, argv)
 }
 
 /// The generic operand roles of a reader whose operands `walk` reads: the
