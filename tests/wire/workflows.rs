@@ -2,22 +2,19 @@ use crate::support::Fixture;
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::Write,
+    io::{Seek, Write},
     path::Path,
-    process::{Command, Output, Stdio},
+    process::{Command, Output},
 };
 
 const CHECKER: &str = env!("CARGO_BIN_EXE_agent-guard");
 
 fn run(mut command: Command, bytes: &[u8]) -> Output {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.take().unwrap().write_all(bytes).unwrap();
-    child.wait_with_output().unwrap()
+    // Invalid arguments can make the guard exit before it reads stdin.
+    let mut input = tempfile::tempfile_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    input.write_all(bytes).unwrap();
+    input.rewind().unwrap();
+    command.stdin(input).output().unwrap()
 }
 
 fn hook(fixture: &Fixture, runtime: &str, source: &str) -> (Output, Value) {
