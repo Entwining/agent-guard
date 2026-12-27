@@ -89,6 +89,7 @@ fn quoted_pattern_width_does_not_multiply_local_candidates() {
                         &[],
                         true,
                         false,
+                        0,
                         &mut matcher
                     ),
                     None
@@ -119,6 +120,7 @@ fn repeated_pattern_components_share_match_work() {
                     &[],
                     true,
                     false,
+                    0,
                     &mut matcher
                 ),
                 None

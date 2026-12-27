@@ -71,6 +71,7 @@ fn a_local_rule_only_adds_denials_across_runtimes() {
             ("git push origin", None),
             ("git stash apply", Some("bare_stash_restore")),
             ("cat .env", Some("credential_file")),
+            ("cat .cargo/*.toml", Some("shell_pattern")),
         ] {
             let (result, record) = hook(&fixture, runtime, source);
             assert_eq!(

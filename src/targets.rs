@@ -10,6 +10,32 @@ struct Inputs<'a> {
     rules: &'a [Rule],
 }
 
+impl crate::record::Script {
+    /// Match a pre-resolution read or search selection when replaying a
+    /// recorded trigger without the original filesystem.
+    pub fn names_read(&self, path: &str, host: HostFacts<'_>) -> Result<bool, crate::CheckError> {
+        for command in &self.commands {
+            for target in infer(command, &command.shell_cwd, host).targets {
+                if target.effect != Effect::Read {
+                    continue;
+                }
+                if target.unresolved == path {
+                    return Ok(true);
+                }
+                let mut selected = false;
+                target.selected_reads(|read| {
+                    selected |= read.unresolved == path;
+                    Ok(())
+                })?;
+                if selected {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+}
+
 impl Effects {
     fn check_workflow<'a>(
         &mut self,

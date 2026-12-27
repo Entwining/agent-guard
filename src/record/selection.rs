@@ -27,6 +27,7 @@ impl Target {
             .pattern
             .clone()
             .unwrap_or_else(|| filesystem::literal_glob_root(&self.unresolved));
+        let shell_root = self.pattern.as_ref().map(|_| Rc::from(self.pattern_path()));
         let mut read = |glob: &str, via, hidden, walk| {
             let mut target = Target::new(
                 filesystem::search_glob(&root, glob),
@@ -36,6 +37,7 @@ impl Target {
             );
             target.glob = true;
             target.glob_hidden = hidden;
+            target.shell_root.clone_from(&shell_root);
             inspect(&target)
         };
         for name in &selection.names {

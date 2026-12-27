@@ -30,6 +30,7 @@ struct TargetIdentity {
     via: crate::record::Via,
     glob: bool,
     glob_hidden: bool,
+    shell_root: Option<std::rc::Rc<str>>,
     expands: bool,
     runtime_unknown: bool,
     search: bool,
@@ -162,6 +163,7 @@ impl<'a> Resolver<'a> {
             via: target.via,
             glob: target.glob,
             glob_hidden: target.glob_hidden,
+            shell_root: target.shell_root.clone(),
             expands: target.expands,
             runtime_unknown: target.runtime_unknown,
             search: target.search,
@@ -206,14 +208,10 @@ impl<'a> Resolver<'a> {
         if path.ends_with("/.ssh") {
             return Ok(Identity::Protected(Protection::SshPrivate));
         }
-        if let Some(kind) = self.lexical.check(
-            &target.pattern_path(),
-            self.home,
-            target.glob,
-            target.glob_hidden,
-        )? && !(target.glob
-            && kind == Protection::Credential
-            && !matches!(target.effect, Effect::Read | Effect::Change))
+        if let Some(kind) = self.lexical.check_target(target, self.home)?
+            && !(target.glob
+                && kind == Protection::Credential
+                && !matches!(target.effect, Effect::Read | Effect::Change))
         {
             return Ok(Identity::Protected(kind));
         }

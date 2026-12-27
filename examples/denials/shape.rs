@@ -2,6 +2,8 @@
 //! parser and evaluation, to its programs, flags, pipe consumers and the
 //! protection classes of its targets, so that calls of one shape share a key.
 
+mod batch;
+
 use agent_guard_rust::{
     Context, Event, Outcome,
     adapters::Consumer,
@@ -57,31 +59,7 @@ pub fn shape(row: &Value, home: &str) -> Shape {
             (tool, input, verdict, trigger)
         })
         .collect();
-    // A Codex batch runs several commands and records one denial. The
-    // denied one is the first the current build denies for the same rule,
-    // else one naming the recorded trigger, else any it denies, else the
-    // only one; failing all, the batch is read as one script.
-    let chosen = evaluated
-        .iter()
-        .position(|(.., verdict, _)| verdict == &format!("deny:{reason}"))
-        .or_else(|| {
-            recorded.as_deref().and_then(|trigger| {
-                evaluated.iter().position(|(_, input, ..)| {
-                    input
-                        .as_object()
-                        .into_iter()
-                        .flat_map(|o| o.values())
-                        .filter_map(Value::as_str)
-                        .any(|text| mentions(text, trigger, home))
-                })
-            })
-        })
-        .or_else(|| {
-            evaluated
-                .iter()
-                .position(|(.., verdict, _)| verdict.starts_with("deny:"))
-        })
-        .or_else(|| (evaluated.len() == 1).then_some(0));
+    let chosen = batch::choose(&evaluated, reason, recorded.as_deref(), cwd, home);
     let joined;
     let (tool, input, verdict, current) = match chosen {
         Some(i) => &evaluated[i],

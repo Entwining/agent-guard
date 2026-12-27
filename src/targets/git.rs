@@ -76,16 +76,18 @@ fn infer_subcommand(
         || sub == "cat-file"
             && exact
             && matches!(&args[index..], [mode, _] if matches!(mode.exact(), Some("-s" | "-t" | "-e")));
+    let binding = bind_subcommand(sub, &args[index..], effects);
+    let history = sub == "log" && prints_history(&args[index..], &binding);
     let pathspec = !names && sub != "grep";
     let add = |path: &str, word: &Word, effect: Effect, walk: Walk, effects: &mut Effects| {
         let glob = pathspec && path.contains(['*', '?', '[']);
-        let mut target = Target::from_word(
-            &word.with_text(crate::filesystem::normalize(path, base, "")),
-            cwd,
-            host,
-            effect,
-            walk,
-        );
+        let mut operand = word.with_text(crate::filesystem::normalize(path, base, ""));
+        // Bash can pass an unmatched pathspec on to Git, which matches dotfiles.
+        if glob && walk == Walk::Visible && !path.contains(':') {
+            operand.globs = false;
+            operand.shell_matches &= history;
+        }
+        let mut target = Target::from_word(&operand, cwd, host, effect, walk);
         target.glob = glob;
         effects.targets.push(target);
         if effect == Effect::Read
@@ -102,12 +104,8 @@ fn infer_subcommand(
             effects.targets.push(target);
         }
     };
-    let binding = bind_subcommand(sub, &args[index..], effects);
     let operands = std::iter::once(sub).chain(binding.operands.iter().map(|&i| &args[index + i]));
     effects.check_workflow(rules, "git", &operands);
-    // A history whose pathspecs only select the commits it lists prints
-    // what it examined.
-    let history = sub == "log" && shown && prints_history(&args[index..], &binding);
     for bound in &binding.values {
         let value = bound.value.word(&args[index..]);
         match bound.value.effect {
@@ -153,7 +151,7 @@ fn infer_subcommand(
         bundle_output |= output;
         let (effect, walk) = if output {
             (Effect::Write, Walk::None)
-        } else if metadata || history {
+        } else if metadata || history && shown {
             // A directory pathspec selects every file below it.
             (Effect::Meta, Walk::Visible)
         } else if names {

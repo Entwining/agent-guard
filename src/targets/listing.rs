@@ -19,6 +19,8 @@ struct Listing {
     expression: usize,
     /// The names its filters let through to each command and to its output.
     bounds: Option<find::Bounds>,
+    /// An unmatched fd glob can select a name without bounding every match.
+    possible: Option<String>,
 }
 
 pub(super) fn infer_listing(
@@ -38,6 +40,7 @@ pub(super) fn infer_listing(
         hidden,
         expression,
         bounds,
+        possible,
     } = listing_arguments(program, args, cwd, host, effects);
     if program == "find" {
         find_outputs(args, expression, cwd, host, effects);
@@ -112,8 +115,9 @@ pub(super) fn infer_listing(
                 .and_then(|bounds| bounds.execs.get(&(start - 1)))
                 .cloned()
                 .unwrap_or_default();
+            let names = exec.names.as_deref();
             effects.targets.extend(handed(
-                handed_roots(&paths, cwd, host, hidden, exec.names.as_deref()),
+                handed_roots(&paths, cwd, host, hidden, names, possible.as_slice()),
                 &result.targets,
                 exec.files,
             ));
@@ -228,50 +232,40 @@ pub(super) struct Printed {
 pub(super) fn printed_walks(run: &WalkRun, host: HostFacts<'_>) -> Option<Printed> {
     // The producer's own effects belong to its own command record, and its
     // argv positions mean nothing to the consumer.
-    let (paths, hidden, handed) = if run.program == "rg" {
-        let (roots, hidden, names) = super::search::rg_listing(&run.args, &run.cwd, host)?;
-        (
-            roots,
-            hidden,
-            find::Handed {
-                names,
-                files: false,
-            },
-        )
-    } else {
-        let Listing {
-            paths,
-            hidden,
-            bounds,
-            ..
-        } = listing_arguments(
-            &run.program,
-            &run.args,
-            &run.cwd,
-            host,
-            &mut Effects::default(),
-        );
-        (
-            paths,
-            hidden,
-            bounds.map(|bounds| bounds.printed).unwrap_or_default(),
-        )
-    };
+    if run.program == "rg" {
+        return super::search::rg_listing(&run.args, &run.cwd, host);
+    }
+    let Listing {
+        paths,
+        hidden,
+        bounds,
+        possible,
+        ..
+    } = listing_arguments(
+        &run.program,
+        &run.args,
+        &run.cwd,
+        host,
+        &mut Effects::default(),
+    );
+    let handed = bounds.map(|bounds| bounds.printed).unwrap_or_default();
+    let names = handed.names.as_deref();
     Some(Printed {
-        walks: handed_roots(&paths, &run.cwd, host, hidden, handed.names.as_deref()),
-        bounded: handed.names.is_some(),
+        walks: handed_roots(&paths, &run.cwd, host, hidden, names, possible.as_slice()),
+        bounded: names.is_some(),
         files: handed.files,
     })
 }
 
 /// The walks through which a consumer reads the names below `roots`, which
 /// `names` bound when given.
-fn handed_roots(
+pub(super) fn handed_roots(
     roots: &[Word],
     cwd: &str,
     host: HostFacts<'_>,
     hidden: bool,
     names: Option<&[String]>,
+    possible: &[String],
 ) -> Vec<Target> {
     let walk = if hidden { Walk::Hidden } else { Walk::Visible };
     roots
@@ -281,6 +275,7 @@ fn handed_roots(
             target.bounds = names.map(<[String]>::to_vec);
             if hidden {
                 target.selection.names = names.unwrap_or_default().to_vec();
+                target.selection.names.extend_from_slice(possible);
             }
             target
         })
@@ -403,13 +398,18 @@ fn listing_arguments(
         .any(|flag| binding.has(flag));
     // tree --fromfile reads a listing from its operands instead of walking them.
     let fromfile = program == "tree" && (binding.has("--fromfile") || binding.has("--fromtabfile"));
-    // After a word the grammar cannot place, no operand becomes fd's pattern.
-    let pattern = program == "fd"
-        && binding
-            .operands
-            .first()
-            .is_some_and(|&first| binding.unproven.is_none_or(|start| first < start));
-    for &index in &binding.operands[usize::from(pattern)..] {
+    let first = binding
+        .operands
+        .first()
+        .copied()
+        .filter(|_| program == "fd");
+    let pattern = first.filter(|&i| binding.unproven.is_none_or(|start| i < start));
+    let expansion = first
+        .filter(|&i| binding.unproven == Some(i))
+        .map(|i| &options[i])
+        .filter(|word| word.globs || word.shell_matches);
+    let skip = usize::from(pattern.is_some() || expansion.is_some());
+    for &index in &binding.operands[skip..] {
         let arg = &options[index];
         if fromfile {
             let mut target = Target::from_word(arg, cwd, host, Effect::Read, Walk::None);
@@ -422,11 +422,16 @@ fn listing_arguments(
     if paths.is_empty() && !fromfile {
         paths.push(Word::literal(base.clone()));
     }
+    // When Bash expands the first operand, further matches can be roots.
+    if let Some(word) = expansion {
+        paths.push(word.with_text(at(word, &base)));
+    }
+    let glob = first.is_some() && fd_glob(&binding);
     let bounds = (program == "fd").then(|| {
         fd_bounds(
             &binding,
             options,
-            pattern.then(|| &options[binding.operands[0]]),
+            pattern.filter(|_| glob).map(|i| &options[i]),
             child_at,
         )
     });
@@ -445,7 +450,17 @@ fn listing_arguments(
         hidden,
         expression: args.len(),
         bounds,
+        possible: expansion.filter(|_| glob).map(|word| word.text.clone()),
     }
+}
+
+fn fd_glob(binding: &crate::options::Binding) -> bool {
+    binding
+        .flags
+        .iter()
+        .rev()
+        .find(|flag| ["-g", "--glob", "--regex"].contains(&flag.as_str()))
+        .is_some_and(|flag| flag != "--regex")
 }
 
 /// fd hands on only names that match its glob pattern and one of its
@@ -465,14 +480,7 @@ fn fd_bounds(
             .map(|bound| bound.value.word(options))
             .collect::<Vec<_>>()
     };
-    // The last of `--glob` and `--regex` decides how fd reads its pattern.
-    let glob = binding
-        .flags
-        .iter()
-        .rev()
-        .find(|flag| ["-g", "--glob", "--regex"].contains(&flag.as_str()))
-        .is_some_and(|flag| flag != "--regex");
-    let mut names = pattern.filter(|_| glob).and_then(find::filter_names);
+    let mut names = pattern.and_then(find::filter_names);
     let extensions = values(["-e", "--extension"]);
     if !extensions.is_empty() && extensions.iter().all(known) {
         names.get_or_insert_with(Vec::new).extend(
@@ -532,6 +540,7 @@ fn find_arguments(args: &[Word], cwd: &str) -> Listing {
         hidden: true,
         expression,
         bounds: find::bounds(args, expression),
+        possible: None,
     }
 }
 

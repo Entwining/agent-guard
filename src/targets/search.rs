@@ -8,10 +8,9 @@ pub(super) fn infer_search(
     host: HostFacts<'_>,
     effects: &mut Effects,
 ) {
-    let (mut operands, glob_words, hidden, names, recursive) =
+    let (mut operands, filters, hidden, names, recursive) =
         search_arguments(program, args, cwd, host, effects);
     let unrestricted = program == "grep" || hidden;
-    let filters = Filters::new(glob_words);
     let pathless = operands.is_empty()
         && !(program == "rg" && searches_input(command))
         && (program != "grep" || hidden);
@@ -69,14 +68,12 @@ pub(super) fn infer_search(
     }
 }
 
-/// The roots of a ripgrep file listing, whether it may list hidden names,
-/// and the names its globs bound; `None` when it searches rather than lists.
 pub(super) fn rg_listing(
     args: &[Word],
     cwd: &str,
     host: HostFacts<'_>,
-) -> Option<(Vec<Word>, bool, Option<Vec<String>>)> {
-    let (mut roots, globs, hidden, names, _) =
+) -> Option<listing::Printed> {
+    let (mut roots, filters, hidden, names, _) =
         search_arguments("rg", args, cwd, host, &mut Effects::default());
     if !names {
         return None;
@@ -84,25 +81,33 @@ pub(super) fn rg_listing(
     if roots.is_empty() {
         roots.push(Word::literal(cwd.to_owned()));
     }
-    let filters = Filters::new(globs);
-    Some((roots, hidden || filters.enters_hidden(), filters.bounds()))
+    let hidden = hidden || filters.enters_hidden();
+    let bounds = filters.bounds();
+    let possible = if bounds.is_none() {
+        filters.selecting().map(str::to_owned).collect()
+    } else {
+        Vec::new()
+    };
+    Some(listing::Printed {
+        walks: listing::handed_roots(&roots, cwd, host, hidden, bounds.as_deref(), &possible),
+        bounded: bounds.is_some(),
+        files: false,
+    })
 }
 
+#[derive(Default)]
 struct Filters {
     positive: Vec<Word>,
     unknown: bool,
 }
 
 impl Filters {
-    fn new(mut globs: Vec<Word>) -> Self {
-        globs.retain(|glob| !glob.known_prefix().starts_with('!'));
-        let unknown = globs
-            .iter()
-            .any(|glob| glob.expands || glob.runtime_unknown);
-        Self {
-            positive: globs,
-            unknown,
+    fn add(&mut self, glob: Word, uncertain: bool) {
+        if glob.known_prefix().starts_with('!') {
+            return;
         }
+        self.unknown |= uncertain || glob.expands || glob.runtime_unknown;
+        self.positive.push(glob);
     }
 
     // grep can match '..' against an operand, but a relative descendant
@@ -175,9 +180,9 @@ fn search_arguments(
     cwd: &str,
     host: HostFacts<'_>,
     effects: &mut Effects,
-) -> (Vec<Word>, Vec<Word>, bool, bool, bool) {
+) -> (Vec<Word>, Filters, bool, bool, bool) {
     let mut operands = Vec::new();
-    let mut globs = Vec::new();
+    let mut filters = Filters::default();
     let mut explicit = false;
     let mut names = false;
     let mut visibility = Visibility::default();
@@ -195,7 +200,10 @@ fn search_arguments(
             position += 1;
             continue;
         }
-        if options && effects.unproven.is_none() && arg.option_unknown() {
+        let short = (options && arg.starts_with('-') && !arg.starts_with("--") && arg.len() > 1)
+            .then(|| short_flags(program, arg, visibility, &mut names, effects));
+        let glued_glob = matches!(short, Some((Some((at, 'g')), ..)) if glued_pattern(arg, at));
+        if options && effects.unproven.is_none() && arg.option_unknown() && !glued_glob {
             effects.unproven = Some(position);
             // A file listing takes no pattern, and the word may spell a
             // search mode that makes every operand, earlier ones too, a file
@@ -210,13 +218,7 @@ fn search_arguments(
         let scan = effects.unproven.is_some();
         let mut value_option = None;
         if options && arg.starts_with("--") {
-            let (key, value) = arg[2..]
-                .split_once('=')
-                .map_or((&arg[2..], None), |(k, v)| {
-                    // The value keeps which of its bytes the shell fixes, as
-                    // the `!` of an excluding glob.
-                    (k, Some(arg.suffix(arg.len() - v.len())))
-                });
+            let (key, value) = long_value(arg);
             if key == "include" && program == "rg" {
                 effects.include_advice = true;
             }
@@ -234,8 +236,7 @@ fn search_arguments(
             {
                 value_option = Some((key.to_owned(), value));
             }
-        } else if options && arg.starts_with('-') && arg.len() > 1 {
-            let (value, literal, next) = short_flags(program, arg, visibility, &mut names, effects);
+        } else if let Some((value, literal, next)) = short {
             value_option = value.map(|(offset, ch)| short_value(program, arg, offset, ch));
             fixed |= literal && !scan;
             visibility = next;
@@ -243,9 +244,13 @@ fn search_arguments(
             operands.push(arg.clone());
         }
         if let Some((key, inline)) = value_option {
+            let filter = matches!(key.as_str(), "g" | "glob" | "iglob" | "include");
             let value = inline.or_else(|| {
+                // An uncertain filter can add reads. Its value is still
+                // a possible operand, so inspect it again on the next step.
+                let next = args.get(position + 1);
                 position += usize::from(!scan);
-                args.get(position).filter(|_| !scan).cloned()
+                next.filter(|_| !scan || filter).cloned()
             });
             if let Some(value) = value {
                 match key.as_str() {
@@ -267,7 +272,7 @@ fn search_arguments(
                             Walk::None,
                         ));
                     }
-                    "g" | "glob" | "iglob" | "include" if !scan => globs.push(value),
+                    _ if filter => filters.add(value, scan || glued_glob),
                     _ => {}
                 }
             }
@@ -286,7 +291,7 @@ fn search_arguments(
     let Visibility {
         hidden, recursive, ..
     } = visibility;
-    (operands, globs, hidden, names, recursive)
+    (operands, filters, hidden, names, recursive)
 }
 
 /// The long options that select a ripgrep search output mode, as `-c` and
@@ -333,6 +338,27 @@ fn long_visibility(program: &str, key: &str, visibility: &mut Visibility) {
     }
 }
 
+fn long_value(arg: &Word) -> (&str, Option<Word>) {
+    // Preserve fixed bytes such as the `!` of an excluding glob.
+    arg[2..]
+        .split_once('=')
+        .map_or((&arg[2..], None), |(k, v)| {
+            (k, Some(arg.suffix(arg.len() - v.len())))
+        })
+}
+
+// Every match of -g*.env supplies a value. A match of -g* can instead
+// be bare -g and consume the following word.
+fn glued_pattern(arg: &Word, at: usize) -> bool {
+    let fixed = arg.known_prefix().len();
+    (arg.globs || arg.shell_matches)
+        && at < fixed
+        && (at + 1 < fixed
+            || !arg.expands
+                && !arg.runtime_unknown
+                && !crate::filesystem::expands_to(arg, &arg[..=at]))
+}
+
 fn short_value(program: &str, arg: &Word, offset: usize, ch: char) -> (String, Option<Word>) {
     let tail = &arg[offset + ch.len_utf8()..];
     (
@@ -340,16 +366,12 @@ fn short_value(program: &str, arg: &Word, offset: usize, ch: char) -> (String, O
         if tail.is_empty() {
             None
         } else {
-            Some(
-                arg.with_text(
-                    if program == "rg" {
-                        tail.trim_start_matches('=')
-                    } else {
-                        tail
-                    }
-                    .to_owned(),
-                ),
-            )
+            let value = if program == "rg" {
+                tail.strip_prefix('=').unwrap_or(tail)
+            } else {
+                tail
+            };
+            Some(arg.suffix(arg.len() - value.len()))
         },
     )
 }
