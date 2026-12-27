@@ -202,7 +202,10 @@ impl Inspection<'_> {
         } else {
             &mut self.denial
         };
-        denial.get_or_insert_with(|| Reason {
+        if denial.as_ref().is_some_and(|r| !rule.supersedes(r.rule)) {
+            return;
+        }
+        *denial = Some(Reason {
             effect: if source == EffectSource::Cwd && (appdata || effect == Effect::Read) {
                 format!("protected cwd: {}", kind.effect())
             } else if effect == Effect::Change && !appdata {
@@ -502,13 +505,7 @@ fn target_rule(
     {
         DenialRule::HiddenSearch
     } else if target.effect == Effect::Read && resolver.credential(target, home)?.is_some() {
-        if target.sends {
-            DenialRule::Upload
-        } else if matches!(target.via, Via::Filter | Via::Narrow) {
-            DenialRule::SearchFilter
-        } else {
-            DenialRule::File
-        }
+        DenialRule::credential_read(target)
     } else if target.via == Via::Narrow {
         // The bound reaches a credential only through the hidden directories
         // the walk descends, so the walk, not a named file, is refused.

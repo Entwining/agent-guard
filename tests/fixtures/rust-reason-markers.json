@@ -1,5 +1,5 @@
 {
-  "refusal": "If this refusal leaves any work undone, tell the user what you skipped and why.",
+  "refusal": "If work remains undone, tell the user what and why.",
   "rendered": [
     {"class": "policy", "kind": "ResourceChange", "id": "resource_change", "entry": true},
     {"class": "policy", "kind": "Declaration", "id": "declaration_change", "entry": true},
@@ -11,6 +11,7 @@
     {"class": "policy", "kind": "AppData", "id": "app_data", "entry": true},
     {"class": "policy", "kind": "Broad", "id": "broad_scan", "entry": true},
     {"class": "policy", "kind": "File", "id": "credential_file", "entry": true},
+    {"class": "policy", "kind": "ShellPattern", "id": "shell_pattern", "entry": true},
     {"class": "policy", "kind": "SearchFilter", "id": "search_filter", "entry": true},
     {"class": "policy", "kind": "Store", "id": "credential_store", "entry": true},
     {"class": "policy", "kind": "HiddenSearch", "id": "hidden_search", "entry": true},

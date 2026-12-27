@@ -160,6 +160,7 @@ pub(super) fn lexical_candidate(
     locations: &[Location],
     patterned: bool,
     hidden: bool,
+    shell_depth: usize,
     matcher: &mut glob::Matcher,
 ) -> Option<Protection> {
     let stores = || domain.stores.iter().chain(locations);
@@ -210,9 +211,14 @@ pub(super) fn lexical_candidate(
         return None;
     }
     if state.environment
-        || parts
-            .iter()
-            .any(|part| selects_environment(part, hidden, &domain.library_parts, matcher))
+        || parts.iter().enumerate().any(|(i, part)| {
+            selects_environment(
+                part,
+                hidden && i >= shell_depth,
+                &domain.library_parts,
+                matcher,
+            )
+        })
     {
         return Some(Protection::Environment);
     }
@@ -274,8 +280,8 @@ fn selects_environment(
     matcher: &mut glob::Matcher,
 ) -> bool {
     !part.trim_matches(['*', '?']).is_empty()
-        && (matcher.component(part, ".env")
-            || matcher.component(part, ".env.x")
+        && (matcher.visible_component(part, ".env", hidden)
+            || matcher.visible_component(part, ".env.x", hidden)
             // A search filter's wildcards match dot names and may be empty,
             // so `*.env.local` and `.env*.local` select `.env.local` itself.
             || hidden && {

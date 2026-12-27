@@ -173,6 +173,44 @@ impl Lexical {
         LiteralState::path(path, &self.domains[home].library_parts).appdata
     }
 
+    pub fn check_target(
+        &mut self,
+        target: &crate::record::Target,
+        home: &str,
+    ) -> Result<Option<Protection>, CheckError> {
+        let path = target.pattern_path();
+        let Some(root) = target.shell_root.as_deref().filter(|_| target.glob_hidden) else {
+            return self.check(&path, home, target.glob, target.glob_hidden);
+        };
+        // A filter and a shell root can form the same path as a single tool
+        // glob. Only the resolver's target cache distinguishes that boundary.
+        self.prepare(home);
+        let root_depth = root.split('/').count();
+        for candidate in glob::alternatives(&path, true)? {
+            crate::check_deadline(self.deadline)?;
+            let depth = if candidate
+                .strip_prefix(root)
+                .is_some_and(|s| s.starts_with('/'))
+            {
+                root_depth
+            } else {
+                0
+            };
+            if let Some(kind) = super::lexical_candidate(
+                &candidate,
+                &self.domains[home],
+                &self.locations,
+                true,
+                true,
+                depth,
+                &mut self.matcher,
+            ) {
+                return Ok(Some(kind));
+            }
+        }
+        Ok(None)
+    }
+
     pub fn check(
         &mut self,
         path: &str,
@@ -221,6 +259,7 @@ impl Lexical {
                     &self.locations,
                     candidate_patterned,
                     hidden,
+                    0,
                     &mut self.matcher,
                 );
                 if let Some(results) = domain.candidates.get_mut(candidate.as_str()) {

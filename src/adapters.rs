@@ -291,7 +291,7 @@ fn denial_text(
     let report = if class == "error" {
         ""
     } else {
-        " If this refusal leaves any work undone, tell the user what you skipped and why."
+        " If work remains undone, tell the user what and why."
     };
     let trigger = trigger.map_or_else(String::new, |word| format!(" Triggered by `{word}`."));
     format!("[{class}:agent-guard/{id}] {disposition}{reason}{report}{trigger}\n")

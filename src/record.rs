@@ -450,11 +450,15 @@ pub enum Via {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
+    /// A shell path pattern with quoted characters escaped. Programs such as
+    /// Git and curl can set `glob` for their own syntax without one.
     pub pattern: Option<String>,
     pub path: String,
     pub unresolved: String,
     pub glob: bool,
     pub glob_hidden: bool,
+    /// The part of a search selection expanded by the shell before the tool runs.
+    pub(crate) shell_root: Option<std::rc::Rc<str>>,
     pub effect: Effect,
     pub walk: Walk,
     /// Whether a walk enters hidden names; only an adapter whose program
@@ -546,6 +550,7 @@ impl Target {
             path: normalized,
             glob: false,
             glob_hidden: true,
+            shell_root: None,
             effect,
             walk,
             walk_hidden: true,

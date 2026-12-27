@@ -373,6 +373,28 @@ fn inspect_operation(
     Ok(())
 }
 
+impl DenialRule {
+    fn credential_read(target: &Target) -> Self {
+        if target.sends {
+            Self::Upload
+        } else if matches!(target.via, Via::Filter | Via::Narrow) {
+            Self::SearchFilter
+        } else if target.pattern.as_ref().is_some_and(|pattern| {
+            // A brace list of literal paths names each file directly.
+            pattern.contains(['*', '?', '[', '('])
+        }) {
+            Self::ShellPattern
+        } else {
+            Self::File
+        }
+    }
+
+    fn supersedes(self, first: Self) -> bool {
+        let possible = |rule| matches!(rule, Self::ShellPattern | Self::SearchFilter);
+        possible(first) && !possible(self)
+    }
+}
+
 fn finish_inspection(mut inspection: Inspection<'_>, cwd: &str) -> Evaluation {
     // App Data outranks broad roots. Both outrank other protected accesses,
     // which take precedence over Rex and local workflow denials.
