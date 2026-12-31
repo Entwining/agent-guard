@@ -1,3 +1,7 @@
 [profile.ci]
 # Finding the next failure in CI costs another full run, so CI reports every failing test; local runs keep stopping at the first.
 fail-fast = false
+
+[[profile.ci.overrides]]
+filter = 'test(every_legacy_row_is_accounted_for)'
+priority = 100
