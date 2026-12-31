@@ -14,7 +14,9 @@ cargo install --locked --features cli cargo-about
 
 The install step of the [check workflow](../.github/workflows/check.yml) prints the versions CI uses; install those with `--version` when a local result differs from CI. `cargo deny` fetches the RustSec advisory database, so `make check` needs network access.
 
-CI runs `check` on Linux in the merge queue and for pull requests that change only root Markdown files, `docs/`, `VERSION` or the release instructions in `.agents/skills/release/SKILL.md`. All other pull requests run on macOS, including when CI cannot determine what changed. GitHub cancels a macOS job that gets no runner, and `rerun-unacquired.yml` runs it again. Tests that need macOS behavior are ignored on Linux, and every other test there needs `/usr/share/firmlinks` to exist; an empty file is enough.
+The merge queue runs `check` on Linux, as do pull requests limited to root Markdown files, `docs/`, `VERSION` or `.agents/skills/release/SKILL.md`. Linux skips tests that depend on macOS. The rest need `/usr/share/firmlinks` to exist. An empty file is enough.
+
+Other pull requests run on macOS, including when the path comparison fails. When the repository variable `GROUNDBOX_MACOS` is `true`, branches in this repository use Groundbox. Forks always use GitHub. If Groundbox runs out of minutes, set the variable to `false` before starting a new run. [The retry workflow](../.github/workflows/rerun-unacquired.yml) covers jobs GitHub cancels for lack of a runner.
 
 ## Development checks
 

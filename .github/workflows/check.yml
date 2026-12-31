@@ -3,11 +3,9 @@ name: Check
 on:
   pull_request:
   merge_group:
-  # The queue already checked the commit that lands. This run only saves the dependency cache that pull requests
-  # restore from main, so it runs when the cache key changes.
   push:
     branches: [main]
-    paths: [Cargo.toml, Cargo.lock, rust-toolchain.toml]
+    paths: [Cargo.toml, Cargo.lock, rust-toolchain.toml, .github/workflows/check.yml]
 
 permissions:
   contents: read
@@ -45,33 +43,37 @@ jobs:
 
   check:
     needs: changes
-    # GitHub counts a skipped required check as passed. Run even if changes failed or was skipped,
-    # but let a new push cancel the superseded run.
-    if: ${{ !cancelled() }}
-    # The queue repeats a check that already passed, now combined with the latest main. It uses Linux
-    # because GitHub cancels a macOS job that gets no machine, dropping the pull request from the queue.
-    # Pull requests use Linux only for documentation, version or release instruction changes.
+    # GitHub counts a skipped check as passed, so a failed path comparison must still run the tests.
+    if: ${{ !cancelled() && github.event_name != 'push' }}
+    # A wait for a GitHub Mac can drop an entry from the merge queue.
     runs-on: >-
       ${{ (github.event_name == 'merge_group' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.linux == 'true'))
-          && 'ubuntu-24.04-arm' || 'macos-26' }}
+           (needs.changes.result == 'success' && needs.changes.outputs.linux == 'true'))
+          && 'ubuntu-24.04-arm' ||
+          (vars.GROUNDBOX_MACOS == 'true' && github.event.pull_request.head.repo.full_name == github.repository &&
+           'groundbox-macos-6vcpu' || 'macos-26') }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the pinned Rust toolchain
+      - &rust
+        name: Install the pinned Rust toolchain
         run: rustup toolchain install
-      - name: Share one Cargo target directory
-        # make reads it from the environment, and so does every direct cargo call, such as the verifier's.
-        # It sits beside the checkout because the cache step only accepts a target relative to the workspace.
+      - &target
+        name: Share one Cargo target directory
+        # Make requires a target outside the checkout. rust-cache needs a workspace-relative path.
         run: echo "CARGO_TARGET_DIR=${GITHUB_WORKSPACE%/*}/cargo-target" >> "$GITHUB_ENV"
-      - name: Cache dependency builds
-        # Only macOS runs restore the dependency cache from main.
-        if: runner.os == 'macOS'
+      - &cache
+        id: cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ". -> ../cargo-target"
+          shared-key: check
+          cache-bin: false
+          # No later run can restore a merge queue entry's cache.
+          save-if: ${{ github.event_name != 'merge_group' }}
       - name: Install cargo-nextest, cargo-deny and cargo-about
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         # Each tool installs the newest release on its minor line that this action release lists, with its checksum.
@@ -90,14 +92,29 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo touch /usr/share/firmlinks
       - name: Check the implementation and development tools
-        # cargo-deny fetches the RustSec advisory database; this check requires network access.
         run: make check
         env:
           NEXTEST_PROFILE: ci
       - name: Build and verify the Rust package
-        # The build fetches every target's crates to render the license notices; it requires network access.
         run: |
           make build OUT="$RUNNER_TEMP/package"
           test "$("$RUNNER_TEMP/package/bin/agent-guard" --version)" = "agent-guard $(cat VERSION)"
           cargo run --locked --bin agent-guard-verify -- "$RUNNER_TEMP/package/bin/agent-guard"
           test -s "$RUNNER_TEMP/package/LICENSE-THIRD-PARTY.md"
+
+  # Only main can seed the Linux cache for other pull requests and the merge queue.
+  warm:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *rust
+      - *target
+      - *cache
+      - name: Build dependencies for lint, tests and packaging
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo check --locked --all-targets
+          cargo test --locked --no-run
+          cargo build --locked --release --bin agent-guard
