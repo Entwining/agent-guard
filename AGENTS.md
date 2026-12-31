@@ -33,8 +33,6 @@ Keep the root README focused on purpose and capabilities; installation, registra
 
 A pull request whose change readers of the release notes need, such as observable behavior, compatibility or a required action, adds or updates its entry in `docs/releases/unreleased.md`, written as the release skill's Release notes section describes; a later pull request that changes the same behavior updates that entry. Release actions follow the [repository-local release skill](.agents/skills/release/SKILL.md) and the workflow that owns publication. Runtime acceptance does not authorize changing machine permissions. Use type-prefixed commit subjects (`type: summary` or `type(scope): summary`).
 
-Keep one commit per pull request, since its message becomes the squash commit's; work that needs several commits goes into separate or stacked pull requests.
-
 ## Dependency updates
 
 Before changing `.github/renovate.json`, or deciding how a dependency's updates are grouped, delayed, or merged, read the shared Renovate policy in full: `gh repo read-file skills/renovate/SKILL.md -R Entwining/renovate-config`.

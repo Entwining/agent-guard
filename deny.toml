@@ -2,6 +2,7 @@
 targets = ["aarch64-apple-darwin"]
 
 [advisories]
+unmaintained = "all"
 ignore = []
 
 [licenses]
