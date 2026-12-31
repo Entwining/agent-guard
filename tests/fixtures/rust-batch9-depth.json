@@ -49,6 +49,19 @@
       }
     },
     {
+      "id": "protected-substitution-at-depth-64",
+      "partition": "nested",
+      "expected": "D",
+      "input": {
+        "command": "echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(cat .env))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+      },
+      "wire_text": [
+        "[policy:agent-guard/credential_file]",
+        "This reads a credential or environment file.",
+        "Query its client for one non-secret setting"
+      ]
+    },
+    {
       "id": "nested-65",
       "partition": "nested",
       "expected": "F",
