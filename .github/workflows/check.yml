@@ -75,7 +75,7 @@ jobs:
           # No later run can restore a merge queue entry's cache.
           save-if: ${{ github.event_name != 'merge_group' }}
       - name: Install cargo-nextest, cargo-deny and cargo-about
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         # Each tool installs the newest release on its minor line that this action release lists, with its checksum.
         env:
           # renovate: datasource=crate depName=cargo-nextest
